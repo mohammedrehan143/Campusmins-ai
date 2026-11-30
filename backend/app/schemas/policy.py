@@ -1,6 +1,7 @@
+import uuid
 from typing import Optional, List, Dict, Any
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 class PolicyCompareRequest(BaseModel):
     document_id_a: str
@@ -20,6 +21,13 @@ class ConflictItem(BaseModel):
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
 
+    @field_validator("*", mode="before")
+    @classmethod
+    def convert_uuid(cls, v: Any) -> Any:
+        if isinstance(v, uuid.UUID):
+            return str(v)
+        return v
+
 class PolicyCompareResponse(BaseModel):
     document_a_title: str
     document_b_title: str
@@ -27,3 +35,10 @@ class PolicyCompareResponse(BaseModel):
     summary: str
     differences: List[Dict[str, Any]]
     detected_conflicts: List[ConflictItem] = []
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def convert_uuid(cls, v: Any) -> Any:
+        if isinstance(v, uuid.UUID):
+            return str(v)
+        return v

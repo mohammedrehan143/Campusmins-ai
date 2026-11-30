@@ -1,6 +1,7 @@
+import uuid
 from typing import Optional, List, Dict, Any
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 class EvaluationRunCreate(BaseModel):
     dataset_name: str = "college_benchmark_100.json"
@@ -16,6 +17,13 @@ class EvaluationRunResponse(BaseModel):
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
 
+    @field_validator("*", mode="before")
+    @classmethod
+    def convert_uuid(cls, v: Any) -> Any:
+        if isinstance(v, uuid.UUID):
+            return str(v)
+        return v
+
 class EvaluationResultDetail(BaseModel):
     id: str
     run_id: str
@@ -28,3 +36,10 @@ class EvaluationResultDetail(BaseModel):
     latency_ms: int
     citations: List[Dict[str, Any]] = []
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def convert_uuid(cls, v: Any) -> Any:
+        if isinstance(v, uuid.UUID):
+            return str(v)
+        return v

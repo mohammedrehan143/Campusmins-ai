@@ -1,6 +1,7 @@
+import uuid
 from typing import Optional, List, Dict, Any
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 class CitationItem(BaseModel):
     document_id: str
@@ -11,6 +12,13 @@ class CitationItem(BaseModel):
     snippet: str
     academic_year: Optional[str] = None
     version: Optional[str] = None
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def convert_uuid(cls, v: Any) -> Any:
+        if isinstance(v, uuid.UUID):
+            return str(v)
+        return v
 
 class ChatRequest(BaseModel):
     conversation_id: Optional[str] = None
@@ -30,6 +38,13 @@ class ChatResponse(BaseModel):
     latency_ms: int = 0
     created_at: datetime = datetime.utcnow()
 
+    @field_validator("*", mode="before")
+    @classmethod
+    def convert_uuid(cls, v: Any) -> Any:
+        if isinstance(v, uuid.UUID):
+            return str(v)
+        return v
+
 class MessageResponse(BaseModel):
     id: str
     conversation_id: str
@@ -42,6 +57,13 @@ class MessageResponse(BaseModel):
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
 
+    @field_validator("*", mode="before")
+    @classmethod
+    def convert_uuid(cls, v: Any) -> Any:
+        if isinstance(v, uuid.UUID):
+            return str(v)
+        return v
+
 class ConversationResponse(BaseModel):
     id: str
     title: str
@@ -50,3 +72,10 @@ class ConversationResponse(BaseModel):
     updated_at: datetime
     message_count: Optional[int] = 0
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def convert_uuid(cls, v: Any) -> Any:
+        if isinstance(v, uuid.UUID):
+            return str(v)
+        return v
