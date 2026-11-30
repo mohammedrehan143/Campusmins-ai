@@ -10,7 +10,9 @@ def get_database_url() -> str:
         # Standardize postgres driver URL if needed
         db_url = settings.DATABASE_URL
         if db_url.startswith("postgres://"):
-            db_url = db_url.replace("postgres://", "postgresql://", 1)
+            db_url = db_url.replace("postgres://", "postgresql+psycopg2://", 1)
+        elif db_url.startswith("postgresql://") and "+psycopg2" not in db_url and "+psycopg" not in db_url and "+asyncpg" not in db_url:
+            db_url = db_url.replace("postgresql://", "postgresql+psycopg2://", 1)
         return db_url
     
     # Fallback for local development and unit tests without external DB

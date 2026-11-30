@@ -14,8 +14,11 @@ async def lifespan(app: FastAPI):
     # Startup
     setup_logging()
     logger.info(f"Starting {settings.PROJECT_NAME} v{settings.VERSION}")
-    init_db()
-    logger.info("Database schemas verified.")
+    try:
+        init_db()
+        logger.info("Database schemas verified.")
+    except Exception as e:
+        logger.error(f"Database initialization deferred: {e}. Starting in resilient mode.")
     yield
     # Shutdown
     logger.info(f"Shutting down {settings.PROJECT_NAME}")
