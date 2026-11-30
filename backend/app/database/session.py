@@ -1,5 +1,5 @@
 import os
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker, Session
 from app.core.config import settings
 from app.core.logging import logger
@@ -25,7 +25,32 @@ db_url = get_database_url()
 is_sqlite = db_url.startswith("sqlite")
 
 connect_args = {"check_same_thread": False} if is_sqlite else {"options": "-csearch_path=campusmind,public"}
-engine = create_engine(db_url, connect_args=connect_args, echo=False)
+engine_kwargs = {
+    "connect_args": connect_args,
+    "echo": False,
+}
+if not is_sqlite:
+    engine_kwargs["pool_pre_ping"] = True
+
+engine = create_engine(db_url, **engine_kwargs)
+
+if not is_sqlite:
+    @event.listens_for(engine, "connect")
+    def on_connect(dbapi_connection, connection_record):
+        try:
+            with dbapi_connection.cursor() as cursor:
+                cursor.execute("SET search_path TO campusmind, public;")
+        except Exception as e:
+            logger.warning(f"Failed to set search_path on connect: {e}")
+
+    @event.listens_for(engine, "checkout")
+    def on_checkout(dbapi_connection, connection_record, connection_proxy):
+        try:
+            with dbapi_connection.cursor() as cursor:
+                cursor.execute("SET search_path TO campusmind, public;")
+        except Exception as e:
+            logger.warning(f"Failed to set search_path on checkout: {e}")
+
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 def init_db():
