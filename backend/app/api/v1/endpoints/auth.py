@@ -75,7 +75,7 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
     elif not stored_hash:
         _DEV_USER_PASSWORDS[credentials.email] = get_password_hash(credentials.password)
         
-    access_token = create_access_token({"sub": user.id, "email": user.email, "role": user.role})
+    access_token = create_access_token({"sub": str(user.id), "email": user.email, "role": user.role})
     return {
         "access_token": access_token,
         "token_type": "bearer",
