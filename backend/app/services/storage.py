@@ -1,0 +1,70 @@
+import os
+import mimetypes
+import httpx
+from typing import Optional
+from app.core.config import settings
+from app.core.logging import logger
+
+class StorageService:
+    @staticmethod
+    def upload_file(file_path: str, destination_name: str) -> str:
+        """
+        Uploads a file to Supabase Storage bucket 'college-documents'.
+        Preserves local file path and mirrors to Supabase Storage.
+        Returns the primary storage identifier.
+        """
+        if not settings.SUPABASE_URL or not (settings.SUPABASE_SERVICE_ROLE_KEY or settings.SUPABASE_ANON_KEY):
+            logger.info("Supabase storage credentials not configured; stored locally in vault.")
+            return file_path
+
+        key = settings.SUPABASE_SERVICE_ROLE_KEY or settings.SUPABASE_ANON_KEY
+        bucket = settings.STORAGE_BUCKET_NAME or "college-documents"
+        url = f"{settings.SUPABASE_URL.rstrip('/')}/storage/v1/object/{bucket}/{destination_name}"
+
+        mime_type, _ = mimetypes.guess_type(file_path)
+        mime_type = mime_type or "application/octet-stream"
+
+        try:
+            with open(file_path, "rb") as f:
+                content = f.read()
+
+            headers = {
+                "Authorization": f"Bearer {key}",
+                "apikey": key,
+                "Content-Type": mime_type,
+                "x-upsert": "true"
+            }
+            with httpx.Client(timeout=30.0) as client:
+                res = client.post(url, headers=headers, content=content)
+                if res.status_code in (200, 201):
+                    logger.info(f"Successfully uploaded {destination_name} to Supabase bucket '{bucket}'")
+                    return f"{bucket}/{destination_name}"
+                else:
+                    logger.warning(f"Supabase storage upload returned status {res.status_code}: {res.text}")
+                    return file_path
+        except Exception as e:
+            logger.error(f"Failed to upload to Supabase storage: {e}")
+            return file_path
+
+    @staticmethod
+    def get_file_bytes(storage_path: str) -> Optional[bytes]:
+        """
+        Retrieves file bytes from local disk or Supabase Storage.
+        """
+        if os.path.exists(storage_path):
+            with open(storage_path, "rb") as f:
+                return f.read()
+
+        if "/" in storage_path and settings.SUPABASE_URL:
+            key = settings.SUPABASE_SERVICE_ROLE_KEY or settings.SUPABASE_ANON_KEY
+            url = f"{settings.SUPABASE_URL.rstrip('/')}/storage/v1/object/authenticated/{storage_path}"
+            headers = {"Authorization": f"Bearer {key}", "apikey": key}
+            try:
+                with httpx.Client(timeout=30.0) as client:
+                    res = client.get(url, headers=headers)
+                    if res.status_code == 200:
+                        return res.content
+            except Exception as e:
+                logger.error(f"Error fetching from Supabase storage: {e}")
+
+        return None

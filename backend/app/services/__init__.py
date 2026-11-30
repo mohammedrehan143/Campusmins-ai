@@ -1,0 +1,3 @@
+"""
+CampusMind AI — Services Package
+"""

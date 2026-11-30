@@ -1,0 +1,112 @@
+import re
+from typing import List, Optional
+from sqlalchemy.orm import Session
+from app.database.models import Document, DocumentChunk
+
+class KeywordSearchResult:
+    def __init__(
+        self,
+        chunk_id: str,
+        document_id: str,
+        content: str,
+        page_number: int,
+        section_title: str,
+        document_title: str,
+        document_version: str,
+        document_category: str,
+        academic_year: str,
+        keyword_score: float
+    ):
+        self.chunk_id = chunk_id
+        self.document_id = document_id
+        self.content = content
+        self.page_number = page_number
+        self.section_title = section_title
+        self.document_title = document_title
+        self.document_version = document_version
+        self.document_category = document_category
+        self.academic_year = academic_year
+        self.keyword_score = keyword_score
+
+class KeywordSearchEngine:
+    """Full-text keyword and BM25-style lexical search engine."""
+
+    STOPWORDS = {
+        "a", "an", "the", "in", "on", "at", "by", "for", "with", "about",
+        "against", "between", "into", "through", "during", "before", "after",
+        "above", "below", "to", "from", "up", "down", "is", "are", "was", "were",
+        "be", "been", "being", "have", "has", "had", "do", "does", "did", "can",
+        "could", "should", "would", "what", "which", "who", "whom", "this", "that"
+    }
+
+    def search(
+        self,
+        db: Session,
+        query: str,
+        top_k: int = 15,
+        department_id: Optional[str] = None,
+        document_category: Optional[str] = None,
+        academic_year: Optional[str] = None
+    ) -> List[KeywordSearchResult]:
+        # Tokenize query, filter stopwords
+        raw_tokens = re.findall(r"\b[a-zA-Z0-9_\-\.\%]+\b", query.lower())
+        keywords = [t for t in raw_tokens if t not in self.STOPWORDS and len(t) > 1]
+        if not keywords:
+            keywords = raw_tokens
+
+        query_builder = db.query(DocumentChunk, Document).join(
+            Document, Document.id == DocumentChunk.document_id
+        ).filter(Document.processing_status == "indexed")
+
+        if department_id:
+            query_builder = query_builder.filter(Document.department_id == department_id)
+        if document_category:
+            query_builder = query_builder.filter(Document.document_category == document_category)
+        if academic_year:
+            query_builder = query_builder.filter(Document.academic_year == academic_year)
+
+        rows = query_builder.all()
+        scored_results = []
+
+        exact_phrase = query.lower().strip()
+
+        for chunk, doc in rows:
+            text_lower = chunk.content.lower()
+            section_lower = (chunk.section_title or "").lower()
+            doc_title_lower = doc.title.lower()
+
+            score = 0.0
+
+            # Exact phrase bonus
+            if exact_phrase and exact_phrase in text_lower:
+                score += 5.0
+
+            # Match individual keywords
+            for kw in keywords:
+                # Section heading match gets 2x weight
+                if kw in section_lower:
+                    score += 2.0
+                # Title match gets 1.5x weight
+                if kw in doc_title_lower:
+                    score += 1.5
+                # Body match
+                count = text_lower.count(kw)
+                if count > 0:
+                    score += min(count * 0.5, 3.0)
+
+            if score > 0:
+                scored_results.append(KeywordSearchResult(
+                    chunk_id=chunk.id,
+                    document_id=doc.id,
+                    content=chunk.content,
+                    page_number=chunk.page_number,
+                    section_title=chunk.section_title or "General",
+                    document_title=doc.title,
+                    document_version=doc.version or "1.0",
+                    document_category=doc.document_category,
+                    academic_year=doc.academic_year,
+                    keyword_score=score
+                ))
+
+        scored_results.sort(key=lambda x: x.keyword_score, reverse=True)
+        return scored_results[:top_k]

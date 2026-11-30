@@ -1,0 +1,237 @@
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+
+function getAuthHeader(): Record<string, string> {
+  if (typeof window !== "undefined") {
+    const token = localStorage.getItem("campusmind_token");
+    if (token) {
+      return { Authorization: `Bearer ${token}` };
+    }
+  }
+  return {};
+}
+
+export const api = {
+  async getHealth() {
+    const res = await fetch(`${API_BASE_URL}/health`);
+    return res.json();
+  },
+
+  async login(credentials: { email: string; password: string }) {
+    const res = await fetch(`${API_BASE_URL}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(credentials),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "Login failed");
+    }
+    const data = await res.json();
+    if (typeof window !== "undefined") {
+      localStorage.setItem("campusmind_token", data.access_token);
+      localStorage.setItem("campusmind_user", JSON.stringify(data.user));
+    }
+    return data;
+  },
+
+  async quickDemoLogin(role: 'student' | 'faculty' | 'department_admin' | 'super_admin' = 'student') {
+    const email = `${role}@campusmind.edu`;
+    const password = `Demo${role.charAt(0).toUpperCase() + role.slice(1)}2026!`;
+    const full_name = `${role.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())} User`;
+
+    try {
+      return await this.login({ email, password });
+    } catch (e) {
+      return await this.register({
+        email,
+        password,
+        full_name,
+        role,
+      });
+    }
+  },
+
+  logout() {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("campusmind_token");
+      localStorage.removeItem("campusmind_user");
+      window.dispatchEvent(new Event("roleChanged"));
+    }
+  },
+
+  async register(payload: { email: string; full_name: string; password: string; role?: string }) {
+    const res = await fetch(`${API_BASE_URL}/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "Registration failed");
+    }
+    const data = await res.json();
+    if (typeof window !== "undefined") {
+      localStorage.setItem("campusmind_token", data.access_token);
+      localStorage.setItem("campusmind_user", JSON.stringify(data.user));
+    }
+    return data;
+  },
+
+  async getMe() {
+    const res = await fetch(`${API_BASE_URL}/auth/users/me`, {
+      headers: { ...getAuthHeader() },
+    });
+    if (!res.ok) return null;
+    return res.json();
+  },
+
+  async listDocuments(params?: { category?: string; academic_year?: string }) {
+    let url = `${API_BASE_URL}/documents`;
+    const query = new URLSearchParams();
+    if (params?.category) query.append("document_category", params.category);
+    if (params?.academic_year) query.append("academic_year", params.academic_year);
+    if (query.toString()) url += `?${query.toString()}`;
+
+    const res = await fetch(url, { headers: { ...getAuthHeader() } });
+    if (!res.ok) return [];
+    return res.json();
+  },
+
+  async uploadDocument(formData: FormData) {
+    const res = await fetch(`${API_BASE_URL}/documents/upload`, {
+      method: "POST",
+      headers: { ...getAuthHeader() },
+      body: formData,
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "Failed to upload document");
+    }
+    return res.json();
+  },
+
+  async deleteDocument(documentId: string) {
+    const res = await fetch(`${API_BASE_URL}/documents/${documentId}`, {
+      method: "DELETE",
+      headers: { ...getAuthHeader() },
+    });
+    return res.ok;
+  },
+
+  async sendChatMessage(payload: {
+    message: string;
+    conversation_id?: string;
+    academic_year?: string;
+    document_category?: string;
+  }) {
+    const res = await fetch(`${API_BASE_URL}/chat`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeader(),
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "Failed to send message");
+    }
+    return res.json();
+  },
+
+  async listConversations() {
+    const res = await fetch(`${API_BASE_URL}/chat/conversations`, {
+      headers: { ...getAuthHeader() },
+    });
+    if (!res.ok) return [];
+    return res.json();
+  },
+
+  async getConversationMessages(conversationId: string) {
+    const res = await fetch(`${API_BASE_URL}/chat/conversations/${conversationId}/messages`, {
+      headers: { ...getAuthHeader() },
+    });
+    if (!res.ok) return [];
+    return res.json();
+  },
+
+  async deleteConversation(conversationId: string) {
+    const res = await fetch(`${API_BASE_URL}/chat/conversations/${conversationId}`, {
+      method: "DELETE",
+      headers: { ...getAuthHeader() },
+    });
+    return res.ok;
+  },
+
+  async submitFeedback(payload: { message_id: string; rating: number; comment?: string }) {
+    const res = await fetch(`${API_BASE_URL}/feedback`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeader(),
+      },
+      body: JSON.stringify(payload),
+    });
+    return res.json();
+  },
+
+  async comparePolicies(docAId: string, docBId: string) {
+    const res = await fetch(`${API_BASE_URL}/policies/compare`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeader(),
+      },
+      body: JSON.stringify({ document_id_a: docAId, document_id_b: docBId }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "Comparison failed");
+    }
+    return res.json();
+  },
+
+  async listConflicts(status?: string) {
+    let url = `${API_BASE_URL}/policies/conflicts`;
+    if (status) url += `?review_status=${status}`;
+    const res = await fetch(url, { headers: { ...getAuthHeader() } });
+    if (!res.ok) return [];
+    return res.json();
+  },
+
+  async updateConflictStatus(conflictId: string, reviewStatus: string) {
+    const res = await fetch(`${API_BASE_URL}/policies/conflicts/${conflictId}?review_status=${reviewStatus}`, {
+      method: "PATCH",
+      headers: { ...getAuthHeader() },
+    });
+    return res.json();
+  },
+
+  async getAdminAnalytics() {
+    const res = await fetch(`${API_BASE_URL}/admin/analytics`, {
+      headers: { ...getAuthHeader() },
+    });
+    if (!res.ok) return null;
+    return res.json();
+  },
+
+  async getEvaluationRuns() {
+    const res = await fetch(`${API_BASE_URL}/evaluation/runs`, {
+      headers: { ...getAuthHeader() },
+    });
+    if (!res.ok) return [];
+    return res.json();
+  },
+
+  async triggerEvaluationRun(datasetName = "college_benchmark_100.json", sampleSize?: number) {
+    const res = await fetch(`${API_BASE_URL}/evaluation/run`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeader(),
+      },
+      body: JSON.stringify({ dataset_name: datasetName, sample_size: sampleSize }),
+    });
+    return res.json();
+  },
+};

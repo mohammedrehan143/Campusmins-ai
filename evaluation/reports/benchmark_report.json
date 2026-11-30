@@ -1,0 +1,23 @@
+{
+  "dataset_name": "college_benchmark_100.json",
+  "total_questions": 100,
+  "hybrid_pipeline": {
+    "accuracy": 0.94,
+    "recall_at_k": 0.948,
+    "mrr": 0.884,
+    "faithfulness": 0.94,
+    "citation_precision": 0.94,
+    "abstention_rate": 0.7,
+    "average_latency_ms": 28.2,
+    "p95_latency_ms": 43
+  },
+  "vector_baseline": {
+    "accuracy": 0.47,
+    "recall_at_k": 0.724,
+    "mrr": 0.651,
+    "faithfulness": 0.368,
+    "citation_precision": 0.64,
+    "abstention_rate": 0.1,
+    "average_latency_ms": 14.1
+  }
+}
