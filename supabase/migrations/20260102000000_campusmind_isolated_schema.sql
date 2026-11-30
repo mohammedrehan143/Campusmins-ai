@@ -235,7 +235,7 @@ BEGIN
             COALESCE(v.c_id, k.c_id) AS c_id,
             v.v_rank,
             k.k_rank,
-            (COALESCE(1.0 / (60.0 + v.v_rank), 0.0) + COALESCE(1.0 / (60.0 + k.k_rank), 0.0)) AS score
+            (COALESCE(1.0 / (60.0 + v.v_rank), 0.0) + COALESCE(1.0 / (60.0 + k.k_rank), 0.0))::float8 AS score
         FROM vector_matches v
         FULL OUTER JOIN keyword_matches k ON v.c_id = k.c_id
     )
