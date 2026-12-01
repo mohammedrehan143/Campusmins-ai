@@ -48,9 +48,9 @@ async def upload_document(
     file_size = os.path.getsize(file_path)
     checksum = IngestionService.calculate_checksum(file_path)
 
-    # Duplicate check
+    # Duplicate check: reject only if already successfully indexed; retry incomplete/failed uploads
     existing_doc = db.query(Document).filter(Document.checksum == checksum).first()
-    if existing_doc:
+    if existing_doc and existing_doc.processing_status == "indexed" and (existing_doc.chunk_count or 0) > 0:
         os.remove(file_path)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -60,33 +60,55 @@ async def upload_document(
     # Upload to Supabase Storage (mirrored with local caching)
     storage_destination = StorageService.upload_file(file_path, stored_filename)
 
-    # Create document record
-    doc = Document(
-        id=doc_id,
-        title=title,
-        filename=filename,
-        file_type=ext,
-        storage_path=storage_destination,
-        department_id=department_id or current_user.department_id,
-        uploaded_by=current_user.id,
-        document_category=document_category,
-        academic_year=academic_year,
-        version=version,
-        status="active",
-        processing_status="uploaded",
-        checksum=checksum,
-        file_size_bytes=file_size
-    )
-    db.add(doc)
-    db.commit()
-    db.refresh(doc)
+    if existing_doc:
+        existing_doc.title = title
+        existing_doc.filename = filename
+        existing_doc.file_type = ext
+        existing_doc.storage_path = storage_destination
+        existing_doc.department_id = department_id or current_user.department_id
+        existing_doc.uploaded_by = current_user.id
+        existing_doc.document_category = document_category
+        existing_doc.academic_year = academic_year
+        existing_doc.version = version
+        existing_doc.status = "active"
+        existing_doc.processing_status = "uploaded"
+        existing_doc.file_size_bytes = file_size
+        existing_doc.error_message = None
+        db.commit()
+        db.refresh(existing_doc)
+        doc = existing_doc
+    else:
+        doc = Document(
+            id=doc_id,
+            title=title,
+            filename=filename,
+            file_type=ext,
+            storage_path=storage_destination,
+            department_id=department_id or current_user.department_id,
+            uploaded_by=current_user.id,
+            document_category=document_category,
+            academic_year=academic_year,
+            version=version,
+            status="active",
+            processing_status="uploaded",
+            checksum=checksum,
+            file_size_bytes=file_size
+        )
+        db.add(doc)
+        db.commit()
+        db.refresh(doc)
 
     # Process ingestion synchronously for immediate availability
     try:
         doc = IngestionService.process_document(db, doc.id)
     except Exception as e:
-        # Status already updated to 'failed' in service
-        pass
+        db.rollback()
+        failed_doc = db.query(Document).filter(Document.id == doc.id).first()
+        detail = (failed_doc.error_message if failed_doc and failed_doc.error_message else str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Document indexing failed: {detail}"
+        )
 
     return doc
 

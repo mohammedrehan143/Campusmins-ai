@@ -1,13 +1,38 @@
+import json
 import uuid
 from datetime import datetime
 from typing import Optional, List
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Column, String, Text, Integer, Float, Boolean, ForeignKey,
-    DateTime, Date, BigInteger, JSON
+    DateTime, Date, BigInteger, JSON, TypeDecorator
 )
 from sqlalchemy.orm import declarative_base, relationship
 
 Base = declarative_base()
+
+
+class EmbeddingVector(TypeDecorator):
+    """Stores 768-dim embeddings as pgvector on PostgreSQL and JSON on SQLite."""
+    impl = JSON
+    cache_ok = True
+
+    def load_dialect_impl(self, dialect):
+        if dialect.name == "postgresql":
+            return dialect.type_descriptor(Vector(768))
+        return dialect.type_descriptor(JSON())
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        return [float(x) for x in value]
+
+    def process_result_value(self, value, dialect):
+        if value is None:
+            return None
+        if isinstance(value, str):
+            return json.loads(value)
+        return [float(x) for x in value]
 
 class Department(Base):
     __tablename__ = "departments"
@@ -79,8 +104,8 @@ class DocumentChunk(Base):
     section_title = Column(Text, nullable=True)
     token_count = Column(Integer, default=0)
     metadata_json = Column("metadata", JSON, default=dict)
-    # Stored as JSON list of floats for agnostic storage (supports SQLite tests and pgvector)
-    embedding = Column(JSON, nullable=True)
+    # Stored as pgvector(768) on PostgreSQL and JSON list of floats on SQLite
+    embedding = Column(EmbeddingVector(), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     document = relationship("Document", back_populates="chunks")

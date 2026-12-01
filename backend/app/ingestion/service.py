@@ -93,8 +93,11 @@ class IngestionService:
 
         except Exception as e:
             logger.error(f"Failed to ingest document {document_id}: {e}", exc_info=True)
-            doc.processing_status = "failed"
-            doc.error_message = str(e)
-            db.commit()
-            db.refresh(doc)
+            db.rollback()
+            failed_doc = db.query(Document).filter(Document.id == document_id).first()
+            if failed_doc:
+                failed_doc.processing_status = "failed"
+                failed_doc.error_message = str(e)
+                db.commit()
+                db.refresh(failed_doc)
             raise e

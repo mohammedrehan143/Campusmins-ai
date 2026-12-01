@@ -66,3 +66,43 @@ def test_unsupported_query_abstains(client, student_headers):
     assert data["answer_status"] == "unsupported"
     assert "I couldn't find sufficient information" in data["answer"]
     assert len(data["citations"]) == 0
+
+
+def test_document_upload_duplicate_and_failed_retry(client, admin_headers, db_session):
+    file_bytes = b"Section 1.1 Minimum attendance is 75 percent for all students."
+
+    res1 = client.post(
+        "/api/v1/documents/upload",
+        headers=admin_headers,
+        files={"file": ("attendance_policy.txt", file_bytes, "text/plain")},
+        data={"title": "Attendance Policy 2026", "document_category": "academic_regulations"},
+    )
+    assert res1.status_code == 202
+    doc_data = res1.json()
+    assert doc_data["processing_status"] == "indexed"
+    assert doc_data["chunk_count"] >= 1
+
+    # Re-uploading an already-indexed duplicate returns 409 Conflict
+    res_dup = client.post(
+        "/api/v1/documents/upload",
+        headers=admin_headers,
+        files={"file": ("attendance_policy.txt", file_bytes, "text/plain")},
+        data={"title": "Attendance Policy 2026", "document_category": "academic_regulations"},
+    )
+    assert res_dup.status_code == 409
+
+    # Simulate a failed previous upload with the same checksum: retry should succeed
+    doc = db_session.query(Document).filter(Document.id == doc_data["id"]).first()
+    doc.processing_status = "failed"
+    doc.chunk_count = 0
+    db_session.commit()
+
+    res_retry = client.post(
+        "/api/v1/documents/upload",
+        headers=admin_headers,
+        files={"file": ("attendance_policy.txt", file_bytes, "text/plain")},
+        data={"title": "Attendance Policy 2026", "document_category": "academic_regulations"},
+    )
+    assert res_retry.status_code == 202
+    assert res_retry.json()["processing_status"] == "indexed"
+    assert res_retry.json()["chunk_count"] >= 1
