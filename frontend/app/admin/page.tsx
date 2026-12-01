@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import {
   ShieldCheck,
   FileCheck,
@@ -55,13 +56,22 @@ export default function AdminDashboardPage() {
           </p>
         </div>
 
-        <button
-          onClick={loadDashboard}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-sm"
-        >
-          <RefreshCw className="h-3.5 w-3.5 text-slate-500" />
-          Refresh Metrics
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/chat"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700 transition shadow-sm"
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            Open Admin Chat
+          </Link>
+          <button
+            onClick={loadDashboard}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-sm"
+          >
+            <RefreshCw className="h-3.5 w-3.5 text-slate-500" />
+            Refresh Metrics
+          </button>
+        </div>
       </div>
 
       {isLoading ? (
@@ -156,6 +166,14 @@ export default function AdminDashboardPage() {
                 <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                   <span className="text-slate-600 font-medium">Active AI Provider</span>
                   <span className="font-semibold text-indigo-600">{health?.ai_provider?.toUpperCase() || 'GEMINI'}</span>
+                </div>
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-slate-600 font-medium">LLM Model</span>
+                  <span className="font-mono text-slate-800">{health?.llm_model || 'gemini-3.8-flash'}</span>
+                </div>
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-slate-600 font-medium">Embedding Model</span>
+                  <span className="font-mono text-slate-800">{health?.embedding_model || 'models/gemini-embedding-001'}</span>
                 </div>
               </div>
             </div>

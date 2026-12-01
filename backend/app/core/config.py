@@ -73,8 +73,8 @@ class Settings(BaseSettings):
     # AI / LLM Engine
     GEMINI_API_KEY: Optional[str] = None
     AI_PROVIDER: str = "gemini"
-    EMBEDDING_MODEL: str = "models/embedding-001"
-    LLM_MODEL: str = "gemini-1.5-pro"
+    EMBEDDING_MODEL: str = "models/gemini-embedding-001"
+    LLM_MODEL: str = "gemini-3.8-flash"
     
     # Reranking configuration
     RERANKER_PROVIDER: str = "local"  # 'local', 'bge', 'none'

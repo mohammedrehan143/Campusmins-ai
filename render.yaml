@@ -31,8 +31,8 @@ services:
       - key: AI_PROVIDER
         value: gemini
       - key: EMBEDDING_MODEL
-        value: models/embedding-001
+        value: models/gemini-embedding-001
       - key: LLM_MODEL
-        value: gemini-1.5-pro
+        value: gemini-3.8-flash
       - key: RERANKER_PROVIDER
         value: local

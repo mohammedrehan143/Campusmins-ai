@@ -33,6 +33,8 @@ function ChatContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [selectedCitation, setSelectedCitation] = useState<CitationItem | null>(null);
   const [expandedReasoning, setExpandedReasoning] = useState<Record<string, boolean>>({});
+  const [userRole, setUserRole] = useState<'student' | 'faculty' | 'department_admin' | 'super_admin'>('student');
+  const isAdminMode = userRole === 'department_admin' || userRole === 'super_admin';
 
   // Feedback state
   const [feedbackMsgId, setFeedbackMsgId] = useState<string | null>(null);
@@ -41,6 +43,35 @@ function ChatContent() {
   const [feedbackSuccess, setFeedbackSuccess] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const syncUserRole = () => {
+      if (typeof window === 'undefined') return;
+      try {
+        const saved = localStorage.getItem('campusmind_user');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed?.role) {
+            setUserRole(parsed.role);
+            if (parsed.role !== 'department_admin' && parsed.role !== 'super_admin') {
+              setSelectedCitation(null);
+            }
+            return;
+          }
+        }
+      } catch (e) {}
+      setUserRole('student');
+      setSelectedCitation(null);
+    };
+
+    syncUserRole();
+    window.addEventListener('roleChanged', syncUserRole);
+    window.addEventListener('storage', syncUserRole);
+    return () => {
+      window.removeEventListener('roleChanged', syncUserRole);
+      window.removeEventListener('storage', syncUserRole);
+    };
+  }, []);
 
   useEffect(() => {
     loadConversations();
@@ -188,6 +219,11 @@ function ChatContent() {
     }
   };
 
+  const formatAssistantContent = (content: string) => {
+    if (isAdminMode) return content;
+    return content.replace(/\n*\*\*Sources & Citations:\*\*[\s\S]*$/i, '').trim();
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'grounded':
@@ -290,8 +326,8 @@ function ChatContent() {
                       : 'bg-white border border-slate-200 text-slate-800 rounded-bl-none'
                   }`}
                 >
-                  {/* Status header for assistant */}
-                  {m.role === 'assistant' && (
+                  {/* Status header for assistant (Admin view only) */}
+                  {m.role === 'assistant' && isAdminMode && (
                     <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
                       <div className="flex items-center gap-2">
                         {getStatusBadge(m.answer_status)}
@@ -315,11 +351,11 @@ function ChatContent() {
 
                   {/* Body Text */}
                   <div className="text-xs sm:text-sm whitespace-pre-wrap leading-relaxed">
-                    {m.content}
+                    {m.role === 'assistant' ? formatAssistantContent(m.content) : m.content}
                   </div>
 
-                  {/* Reasoning Steps Accordion */}
-                  {m.role === 'assistant' && m.reasoning_steps && m.reasoning_steps.length > 0 && (
+                  {/* Reasoning Steps Accordion (Admin view only) */}
+                  {m.role === 'assistant' && isAdminMode && m.reasoning_steps && m.reasoning_steps.length > 0 && (
                     <div className="mt-4 border-t border-slate-100 pt-2">
                       <button
                         onClick={() => toggleReasoning(m.id)}
@@ -346,8 +382,8 @@ function ChatContent() {
                     </div>
                   )}
 
-                  {/* Citation Cards */}
-                  {m.role === 'assistant' && m.citations && m.citations.length > 0 && (
+                  {/* Citation Cards (Admin view only) */}
+                  {m.role === 'assistant' && isAdminMode && m.citations && m.citations.length > 0 && (
                     <div className="mt-4 border-t border-slate-100 pt-3">
                       <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1">
                         <BookOpen className="h-3.5 w-3.5 text-indigo-500" />
@@ -393,7 +429,7 @@ function ChatContent() {
               <div className="max-w-md rounded-2xl p-4 bg-white border border-slate-200 shadow-sm flex items-center gap-3">
                 <div className="h-4 w-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
                 <span className="text-xs text-slate-600 font-medium">
-                  Querying vector chunks, full-text index & reasoning...
+                  {isAdminMode ? 'Querying vector chunks, full-text index & reasoning...' : 'Thinking...'}
                 </span>
               </div>
             </div>
@@ -430,8 +466,8 @@ function ChatContent() {
         </div>
       </div>
 
-      {/* Evidence Viewer Drawer */}
-      {selectedCitation && (
+      {/* Evidence Viewer Drawer (Admin view only) */}
+      {isAdminMode && selectedCitation && (
         <div className="fixed inset-y-0 right-0 w-full sm:w-96 bg-white shadow-2xl border-l border-slate-200 z-50 flex flex-col p-6 animate-in slide-in-from-right duration-200">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
             <div className="flex items-center gap-2 text-indigo-600 font-semibold text-sm">

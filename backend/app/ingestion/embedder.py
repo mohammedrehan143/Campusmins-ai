@@ -27,19 +27,30 @@ class EmbeddingGenerator:
                 genai.configure(api_key=self.api_key)
                 
                 results = []
-                # Gemini batch embed_content
+                # Gemini embed_content with 768-dim output for pgvector(768)
                 for text in texts:
-                    res = genai.embed_content(
-                        model=self.model,
-                        content=text,
-                        task_type="retrieval_document"
-                    )
+                    try:
+                        res = genai.embed_content(
+                            model=self.model,
+                            content=text,
+                            task_type="retrieval_document",
+                            output_dimensionality=self.DIMENSION,
+                        )
+                    except TypeError:
+                        res = genai.embed_content(
+                            model=self.model,
+                            content=text,
+                            task_type="retrieval_document",
+                        )
                     embedding = res.get("embedding", [])
                     # Pad or truncate to 768 if needed
                     if len(embedding) < self.DIMENSION:
                         embedding.extend([0.0] * (self.DIMENSION - len(embedding)))
                     elif len(embedding) > self.DIMENSION:
                         embedding = embedding[:self.DIMENSION]
+                    norm = math.sqrt(sum(x * x for x in embedding))
+                    if norm > 0:
+                        embedding = [x / norm for x in embedding]
                     results.append(embedding)
                 return results
             except Exception as e:

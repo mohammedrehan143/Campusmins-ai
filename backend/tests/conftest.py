@@ -7,6 +7,7 @@ from sqlalchemy.orm import sessionmaker
 # Set test environment
 os.environ["ENVIRONMENT"] = "test"
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+os.environ["GEMINI_API_KEY"] = ""
 
 from app.database.models import Base, Profile, Department
 from app.database.session import get_db
