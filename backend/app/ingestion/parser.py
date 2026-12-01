@@ -1,5 +1,7 @@
+import base64
 import csv
 import threading
+import httpx
 from typing import List, Optional, Callable
 from app.core.config import settings
 from app.core.logging import logger
@@ -46,21 +48,71 @@ def _group_ocr_lines(raw_result) -> str:
     return "\n".join(line for line in lines if line.strip())
 
 
+def _ocr_with_groq(png_bytes: bytes) -> str:
+    """Uses Groq Vision API via httpx when GROQ_API_KEY is configured."""
+    if not settings.GROQ_API_KEY or settings.GROQ_API_KEY == "your_groq_api_key_here":
+        return ""
+    b64 = base64.b64encode(png_bytes).decode("ascii")
+    try:
+        with httpx.Client(timeout=30.0) as client:
+            res = client.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {settings.GROQ_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": "meta-llama/llama-4-scout-17b-16e-instruct",
+                    "messages": [
+                        {
+                            "role": "user",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Perform verbatim OCR on this scanned document. Preserve all printed text, labels, tables, numbers, currency amounts, dates, certificate numbers, and issuing authorities. Do not summarize or omit anything.",
+                                },
+                                {
+                                    "type": "image_url",
+                                    "image_url": {"url": f"data:image/png;base64,{b64}"},
+                                },
+                            ],
+                        }
+                    ],
+                    "temperature": 0.0,
+                    "max_tokens": 1500,
+                },
+            )
+            if res.status_code == 200:
+                choices = res.json().get("choices") or []
+                if choices:
+                    return (choices[0].get("message", {}).get("content") or "").strip()
+    except Exception as e:
+        logger.warning(f"Groq Vision OCR failed: {e}")
+    return ""
+
+
 def _ocr_png_bytes(png_bytes: bytes) -> str:
-    """Runs local RapidOCR first, falling back to Gemini Vision if available and needed."""
+    """Runs optional local RapidOCR if installed, then falls back to Gemini/Groq Vision OCR."""
     text = ""
     try:
         with _OCR_LOCK:
             engine = _get_ocr_engine()
             result, _ = engine(png_bytes)
         text = _group_ocr_lines(result)
+    except ImportError:
+        pass
     except Exception as e:
         logger.warning(f"Local RapidOCR failed: {e}")
 
     if len(text.strip()) >= 20:
         return text.strip()
 
-    # Optional Gemini Vision fallback for complex/low-contrast scans when key is active
+    # Groq Vision OCR fallback
+    groq_text = _ocr_with_groq(png_bytes)
+    if len(groq_text) >= 20:
+        return groq_text
+
+    # Gemini Vision OCR fallback
     if settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "your_gemini_api_key_here":
         try:
             import google.generativeai as genai
