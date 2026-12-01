@@ -56,7 +56,7 @@ class VectorSearchEngine:
         document_category: Optional[str] = None,
         academic_year: Optional[str] = None
     ) -> List[VectorSearchResult]:
-        query_embedding = self.embedder.generate_embedding(query)
+        query_embedding = self.embedder.generate_embedding(query, task_type="retrieval_query")
 
         # Query all active indexed chunks
         query_builder = db.query(DocumentChunk, Document).join(

@@ -1,23 +1,104 @@
-import os
-import io
 import csv
-from typing import List, Dict, Any, Tuple
+import threading
+from typing import List, Optional, Callable
+from app.core.config import settings
 from app.core.logging import logger
 
+_OCR_LOCK = threading.Lock()
+_OCR_ENGINE = None
+
+
+def _get_ocr_engine():
+    """Lazily initializes and caches the RapidOCR ONNX engine."""
+    global _OCR_ENGINE
+    if _OCR_ENGINE is None:
+        from rapidocr_onnxruntime import RapidOCR
+        _OCR_ENGINE = RapidOCR()
+    return _OCR_ENGINE
+
+
+def _group_ocr_lines(raw_result) -> str:
+    """
+    Groups OCR bounding boxes by vertical Y-center and sorts left-to-right
+    so key-value labels (e.g. 'Annual Income : Rs. 66,000') remain on one line.
+    """
+    if not raw_result:
+        return ""
+    rows = []
+    for item in raw_result:
+        if len(item) < 2:
+            continue
+        box, text = item[0], (item[1] or "").strip()
+        if not text:
+            continue
+        y_center = sum(p[1] for p in box) / 4.0
+        x_left = min(p[0] for p in box)
+        placed = False
+        for row in rows:
+            if abs(row["y"] - y_center) <= 14:
+                row["items"].append((x_left, text))
+                placed = True
+                break
+        if not placed:
+            rows.append({"y": y_center, "items": [(x_left, text)]})
+    rows.sort(key=lambda r: r["y"])
+    lines = [" ".join(t for _, t in sorted(r["items"], key=lambda x: x[0])) for r in rows]
+    return "\n".join(line for line in lines if line.strip())
+
+
+def _ocr_png_bytes(png_bytes: bytes) -> str:
+    """Runs local RapidOCR first, falling back to Gemini Vision if available and needed."""
+    text = ""
+    try:
+        with _OCR_LOCK:
+            engine = _get_ocr_engine()
+            result, _ = engine(png_bytes)
+        text = _group_ocr_lines(result)
+    except Exception as e:
+        logger.warning(f"Local RapidOCR failed: {e}")
+
+    if len(text.strip()) >= 20:
+        return text.strip()
+
+    # Optional Gemini Vision fallback for complex/low-contrast scans when key is active
+    if settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "your_gemini_api_key_here":
+        try:
+            import google.generativeai as genai
+            genai.configure(api_key=settings.GEMINI_API_KEY)
+            model = genai.GenerativeModel(settings.LLM_MODEL)
+            resp = model.generate_content([
+                "Perform verbatim OCR on this scanned document. Preserve all labels, numbers, currency amounts, dates, certificate numbers, and issuing authorities. Do not invent or omit text.",
+                {"mime_type": "image/png", "data": png_bytes},
+            ])
+            vision_text = (resp.text or "").strip()
+            if len(vision_text) > len(text.strip()):
+                return vision_text
+        except Exception as e:
+            logger.warning(f"Gemini Vision OCR fallback skipped/failed: {e}")
+
+    return text.strip()
+
+
 class ParsedPage:
-    def __init__(self, page_number: int, text: str, tables: List[List[List[str]]] = None):
+    def __init__(self, page_number: int, text: str, tables: List[List[List[str]]] = None, used_ocr: bool = False):
         self.page_number = page_number
         self.text = text
         self.tables = tables or []
+        self.used_ocr = used_ocr
+
 
 class DocumentParser:
-    """Multi-format institutional document extractor with page and table preservation."""
+    """Multi-format institutional document extractor with OCR, page, and table preservation."""
 
     @staticmethod
-    def parse(file_path: str, file_type: str) -> List[ParsedPage]:
+    def parse(
+        file_path: str,
+        file_type: str,
+        on_ocr_start: Optional[Callable[[], None]] = None,
+    ) -> List[ParsedPage]:
         ext = file_type.lower().replace(".", "")
         if ext == "pdf":
-            return DocumentParser._parse_pdf(file_path)
+            return DocumentParser._parse_pdf(file_path, on_ocr_start=on_ocr_start)
         elif ext in ["docx", "doc"]:
             return DocumentParser._parse_docx(file_path)
         elif ext in ["xlsx", "xls"]:
@@ -27,27 +108,46 @@ class DocumentParser:
         elif ext in ["txt", "md"]:
             return DocumentParser._parse_text(file_path)
         else:
-            # Fallback to plain text read
             return DocumentParser._parse_text(file_path)
 
     @staticmethod
-    def _parse_pdf(file_path: str) -> List[ParsedPage]:
-        import fitz  # PyMuPDF
+    def _parse_pdf(
+        file_path: str,
+        on_ocr_start: Optional[Callable[[], None]] = None,
+    ) -> List[ParsedPage]:
+        import pymupdf
         pages = []
+        ocr_notified = False
+        doc = None
         try:
-            doc = fitz.open(file_path)
+            doc = pymupdf.open(file_path)
+            if len(doc) == 0:
+                raise ValueError("PDF file contains zero pages.")
+
             for page_idx in range(len(doc)):
                 page = doc[page_idx]
                 text = page.get_text("text").strip()
-                # If page has minimal text, it might be scanned
-                if len(text) < 30 and len(page.get_images()) > 0:
-                    # Note potential scanned image
-                    text += f"\n[Scanned page image content detected on page {page_idx + 1}]"
-                pages.append(ParsedPage(page_number=page_idx + 1, text=text))
-            doc.close()
+                used_ocr = False
+
+                # Trigger OCR if selectable text is absent/minimal on an image or vector-rendered page
+                if len(text) < 30 and (len(page.get_images()) > 0 or len(page.get_drawings()) > 0 or len(text) == 0):
+                    if on_ocr_start and not ocr_notified:
+                        on_ocr_start()
+                        ocr_notified = True
+                    pix = page.get_pixmap(dpi=220)
+                    png_bytes = pix.tobytes("png")
+                    ocr_text = _ocr_png_bytes(png_bytes)
+                    if ocr_text:
+                        text = f"{text}\n{ocr_text}".strip() if text else ocr_text
+                        used_ocr = True
+
+                pages.append(ParsedPage(page_number=page_idx + 1, text=text, used_ocr=used_ocr))
         except Exception as e:
-            logger.error(f"Error parsing PDF {file_path}: {e}")
+            logger.error(f"Error parsing PDF {file_path}: {type(e).__name__}: {e}")
             raise
+        finally:
+            if doc is not None:
+                doc.close()
         return pages
 
     @staticmethod
@@ -58,8 +158,7 @@ class DocumentParser:
         for p in doc.paragraphs:
             if p.text.strip():
                 paragraphs_text.append(p.text.strip())
-        
-        # Include tables
+
         for table in doc.tables:
             for row in table.rows:
                 row_text = " | ".join([cell.text.strip() for cell in row.cells if cell.text.strip()])
@@ -67,7 +166,6 @@ class DocumentParser:
                     paragraphs_text.append(f"| {row_text} |")
 
         full_text = "\n\n".join(paragraphs_text)
-        # Approximate 500 words per page
         chunks = full_text.split("\n\n")
         pages = []
         current_page_text = []

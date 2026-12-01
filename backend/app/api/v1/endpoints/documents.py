@@ -18,21 +18,22 @@ from app.schemas.document import (
     DocumentStatusItem,
     BulkRetryRequest,
 )
-from app.security.roles import require_faculty, require_dept_admin
+from app.security.roles import get_current_user, get_current_user_optional, require_faculty, require_dept_admin
 from app.ingestion.service import IngestionService
-from app.ingestion.queue import enqueue_document_ingestion, map_processing_stage
+from app.ingestion.queue import enqueue_document_ingestion, map_processing_stage, get_document_stage, set_document_stage
 from app.services.storage import StorageService
 
 router = APIRouter()
 
 ALLOWED_EXTENSIONS = {"pdf", "docx", "doc", "xlsx", "xls", "csv", "txt", "md"}
 MAX_BULK_FILES = 50
+MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB matching Supabase bucket limit
 
 
 def _process_in_background(document_id: str, test_db: Optional[Session] = None) -> None:
     if settings.ENVIRONMENT == "test" and test_db is not None:
         try:
-            IngestionService.process_document(test_db, document_id)
+            IngestionService.process_document(test_db, document_id, stage_callback=set_document_stage)
         except Exception as e:
             logger.error(f"Test background ingestion failed for {document_id}: {e}")
         return
@@ -46,6 +47,7 @@ def _to_status_item(doc: Document) -> DocumentStatusItem:
         filename=doc.filename,
         processing_status=doc.processing_status,
         stage=map_processing_stage(doc.processing_status),
+        detail_stage=get_document_stage(str(doc.id), doc.processing_status),
         chunk_count=doc.chunk_count or 0,
         page_count=doc.page_count or 0,
         file_size_bytes=doc.file_size_bytes or 0,
@@ -84,6 +86,13 @@ def _stage_uploaded_file(
         shutil.copyfileobj(file.file, buffer)
 
     file_size = os.path.getsize(file_path)
+    if file_size == 0:
+        os.remove(file_path)
+        return None, f"Empty file: '{raw_name}' is 0 bytes.", 0
+    if file_size > MAX_FILE_SIZE_BYTES:
+        os.remove(file_path)
+        return None, f"File too large: '{raw_name}' exceeds 50 MB limit.", file_size
+
     checksum = IngestionService.calculate_checksum(file_path)
 
     if batch_checksums is not None and checksum in batch_checksums:
@@ -421,7 +430,14 @@ def get_document(document_id: str, db: Session = Depends(get_db)):
 
 
 @router.get("/{document_id}/chunks", response_model=List[DocumentChunkResponse])
-def get_document_chunks(document_id: str, db: Session = Depends(get_db)):
+def get_document_chunks(
+    document_id: str,
+    current_user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    doc = db.query(Document).filter(Document.id == document_id).first()
+    if not doc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
     chunks = (
         db.query(DocumentChunk)
         .filter(DocumentChunk.document_id == document_id)
@@ -449,12 +465,8 @@ def delete_document(
     if not doc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
 
-    if os.path.exists(doc.storage_path):
-        try:
-            os.remove(doc.storage_path)
-        except Exception:
-            pass
-
+    storage_path = doc.storage_path
     db.delete(doc)
     db.commit()
+    StorageService.delete_file(storage_path)
     return None

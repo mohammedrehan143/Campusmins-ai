@@ -1,7 +1,7 @@
 import uuid
 from typing import Optional, List, Dict, Any
 from datetime import datetime, date
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 class DocumentBase(BaseModel):
     title: str
@@ -49,8 +49,8 @@ class DocumentChunkResponse(BaseModel):
     page_number: int
     section_title: Optional[str] = None
     content: str
-    metadata: Dict[str, Any] = {}
-    model_config = ConfigDict(from_attributes=True)
+    metadata: Dict[str, Any] = Field(default_factory=dict, validation_alias="metadata_json")
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
     @field_validator("*", mode="before")
     @classmethod
@@ -88,6 +88,7 @@ class DocumentStatusItem(BaseModel):
     filename: str
     processing_status: str
     stage: str  # pending, processing, completed, failed
+    detail_stage: Optional[str] = None  # text_extraction, ocr, chunking, embedding_generation, vector_insertion, completed, failed
     chunk_count: int = 0
     page_count: int = 0
     file_size_bytes: int = 0

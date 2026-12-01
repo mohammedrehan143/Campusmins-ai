@@ -72,9 +72,11 @@ class Settings(BaseSettings):
     
     # AI / LLM Engine
     GEMINI_API_KEY: Optional[str] = None
-    AI_PROVIDER: str = "gemini"
+    GROQ_API_KEY: Optional[str] = None
+    AI_PROVIDER: str = "gemini"  # 'gemini', 'groq', or 'auto'
     EMBEDDING_MODEL: str = "models/gemini-embedding-001"
     LLM_MODEL: str = "gemini-3.8-flash"
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"
     
     # Reranking configuration
     RERANKER_PROVIDER: str = "local"  # 'local', 'bge', 'none'

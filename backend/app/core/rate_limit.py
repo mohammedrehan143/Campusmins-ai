@@ -4,6 +4,7 @@ from typing import Dict, Tuple
 from fastapi import Request, HTTPException, status
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
+from app.core.config import settings
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """
@@ -16,9 +17,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self.requests: Dict[str, list] = defaultdict(list)
 
     async def dispatch(self, request: Request, call_next):
-        # Never rate-limit CORS preflight requests, docs, or health checks
+        # Never rate-limit automated tests, CORS preflight requests, docs, or health checks
         path = request.url.path
-        if request.method == "OPTIONS" or path.startswith("/docs") or path.startswith("/openapi.json") or path in ("/health", "/api/v1/health"):
+        if settings.ENVIRONMENT == "test" or request.method == "OPTIONS" or path.startswith("/docs") or path.startswith("/openapi.json") or path in ("/health", "/api/v1/health"):
             return await call_next(request)
 
         client_ip = request.client.host if request.client else "127.0.0.1"

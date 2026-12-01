@@ -36,7 +36,21 @@ class KeywordSearchEngine:
         "against", "between", "into", "through", "during", "before", "after",
         "above", "below", "to", "from", "up", "down", "is", "are", "was", "were",
         "be", "been", "being", "have", "has", "had", "do", "does", "did", "can",
-        "could", "should", "would", "what", "which", "who", "whom", "this", "that"
+        "could", "should", "would", "what", "which", "who", "whom", "whose",
+        "when", "where", "why", "how", "this", "that", "these", "those",
+        "mentioned", "document", "documents", "belong", "please", "tell", "give"
+    }
+
+    SYNONYMS = {
+        "income": ["annual", "rs", "rupees", "inr", "family", "earnings"],
+        "issued": ["issue", "tahsildar", "authority", "date", "signed", "certified"],
+        "issue": ["issued", "tahsildar", "authority", "date", "signed"],
+        "financial": ["year", "valid", "validity", "years", "fy"],
+        "year": ["years", "valid", "validity", "financial", "ay"],
+        "eligible": ["eligibility", "criteria", "allowed", "minimum"],
+        "eligibility": ["eligible", "criteria", "allowed", "minimum"],
+        "backlog": ["backlogs", "arrear", "arrears"],
+        "backlogs": ["backlog", "arrear", "arrears"],
     }
 
     def search(
@@ -48,11 +62,18 @@ class KeywordSearchEngine:
         document_category: Optional[str] = None,
         academic_year: Optional[str] = None
     ) -> List[KeywordSearchResult]:
-        # Tokenize query, filter stopwords
-        raw_tokens = re.findall(r"\b[a-zA-Z0-9_\-\.\%]+\b", query.lower())
+        # Tokenize query, normalize comma-formatted numbers (e.g. 1,20,000 -> 120000), filter stopwords
+        normalized_query = re.sub(r"(?<=\d),(?=\d)", "", query.lower())
+        raw_tokens = re.findall(r"\b[a-zA-Z0-9_\-\.\%]+\b", normalized_query)
         keywords = [t for t in raw_tokens if t not in self.STOPWORDS and len(t) > 1]
         if not keywords:
             keywords = raw_tokens
+
+        expanded_terms = []
+        for kw in keywords:
+            for syn in self.SYNONYMS.get(kw, []):
+                if syn not in keywords and syn not in expanded_terms:
+                    expanded_terms.append(syn)
 
         query_builder = db.query(DocumentChunk, Document).join(
             Document, Document.id == DocumentChunk.document_id
@@ -72,8 +93,9 @@ class KeywordSearchEngine:
 
         for chunk, doc in rows:
             text_lower = chunk.content.lower()
+            text_normalized = re.sub(r"(?<=\d),(?=\d)", "", text_lower)
             section_lower = (chunk.section_title or "").lower()
-            doc_title_lower = doc.title.lower()
+            doc_title_lower = f"{doc.title} {doc.filename}".lower()
 
             score = 0.0
 
@@ -83,16 +105,20 @@ class KeywordSearchEngine:
 
             # Match individual keywords
             for kw in keywords:
-                # Section heading match gets 2x weight
                 if kw in section_lower:
                     score += 2.0
-                # Title match gets 1.5x weight
                 if kw in doc_title_lower:
                     score += 1.5
-                # Body match
-                count = text_lower.count(kw)
+                count = text_normalized.count(kw)
                 if count > 0:
-                    score += min(count * 0.5, 3.0)
+                    score += min(count * 0.75, 3.5)
+
+            # Lighter boost for domain synonyms (helps scanned certificates & rephrased queries)
+            for syn in expanded_terms:
+                if syn in text_normalized:
+                    score += 0.35
+                elif syn in doc_title_lower:
+                    score += 0.25
 
             if score > 0:
                 scored_results.append(KeywordSearchResult(

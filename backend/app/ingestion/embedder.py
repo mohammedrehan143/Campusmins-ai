@@ -13,11 +13,11 @@ class EmbeddingGenerator:
         self.api_key = settings.GEMINI_API_KEY
         self.model = settings.EMBEDDING_MODEL
 
-    def generate_embedding(self, text: str) -> List[float]:
-        embeddings = self.generate_batch([text])
+    def generate_embedding(self, text: str, task_type: str = "retrieval_document") -> List[float]:
+        embeddings = self.generate_batch([text], task_type=task_type)
         return embeddings[0] if embeddings else [0.0] * self.DIMENSION
 
-    def generate_batch(self, texts: List[str]) -> List[List[float]]:
+    def generate_batch(self, texts: List[str], task_type: str = "retrieval_document") -> List[List[float]]:
         if not texts:
             return []
 
@@ -33,14 +33,14 @@ class EmbeddingGenerator:
                         res = genai.embed_content(
                             model=self.model,
                             content=text,
-                            task_type="retrieval_document",
+                            task_type=task_type,
                             output_dimensionality=self.DIMENSION,
                         )
                     except TypeError:
                         res = genai.embed_content(
                             model=self.model,
                             content=text,
-                            task_type="retrieval_document",
+                            task_type=task_type,
                         )
                     embedding = res.get("embedding", [])
                     # Pad or truncate to 768 if needed

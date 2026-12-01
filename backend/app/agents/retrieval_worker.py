@@ -15,15 +15,32 @@ class RetrievalWorkerAgent:
         sub_queries = state.get("sub_queries", [{"sub_query": state["query"], "target_category": None}])
 
         for sq in sub_queries:
+            target_cat = sq.get("target_category") or state.get("document_category")
             results = self.engine.retrieve(
                 db=self.db,
                 query=sq["sub_query"],
-                top_k=4,
+                top_k=6,
                 department_id=state.get("department_id"),
-                document_category=sq.get("target_category") or state.get("document_category"),
+                document_category=target_cat,
                 academic_year=state.get("academic_year"),
                 use_reranker=True
             )
+            # If category-filtered search missed relevant documents uploaded under another category, broaden search
+            if target_cat and len(results) < 2 and not state.get("document_category"):
+                broad_results = self.engine.retrieve(
+                    db=self.db,
+                    query=sq["sub_query"],
+                    top_k=6,
+                    department_id=state.get("department_id"),
+                    document_category=None,
+                    academic_year=state.get("academic_year"),
+                    use_reranker=True
+                )
+                seen_ids = {r.chunk_id for r in results}
+                for br in broad_results:
+                    if br.chunk_id not in seen_ids:
+                        results.append(br)
+                        seen_ids.add(br.chunk_id)
 
             for r in results:
                 if r.chunk_id not in all_evidences:

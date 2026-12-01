@@ -3,6 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
 # Set test environment
 os.environ["ENVIRONMENT"] = "test"
@@ -17,20 +18,17 @@ from app.database.session import get_db
 from app.main import app
 from app.security.jwt import create_access_token
 
-test_engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+test_engine = create_engine(
+    "sqlite:///:memory:",
+    connect_args={"check_same_thread": False},
+    poolclass=StaticPool,
+)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
-
-@pytest.fixture(scope="session", autouse=True)
-def setup_test_db():
-    Base.metadata.create_all(bind=test_engine)
-    yield
-    Base.metadata.drop_all(bind=test_engine)
 
 @pytest.fixture
 def db_session():
-    connection = test_engine.connect()
-    transaction = connection.begin()
-    session = TestingSessionLocal(bind=connection)
+    Base.metadata.create_all(bind=test_engine)
+    session = TestingSessionLocal()
 
     # Seed test department and admin profile
     dept = Department(
@@ -59,8 +57,7 @@ def db_session():
     yield session
 
     session.close()
-    transaction.rollback()
-    connection.close()
+    Base.metadata.drop_all(bind=test_engine)
 
 @pytest.fixture
 def client(db_session):

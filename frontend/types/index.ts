@@ -88,6 +88,7 @@ export interface DocumentStatusItem {
   filename: string;
   processing_status: string;
   stage: BulkUploadStage;
+  detail_stage?: string | null;
   chunk_count: number;
   page_count: number;
   file_size_bytes: number;

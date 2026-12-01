@@ -22,5 +22,7 @@ def health_check(db: Session = Depends(get_db)):
         "database": db_status,
         "ai_provider": settings.AI_PROVIDER,
         "embedding_model": settings.EMBEDDING_MODEL,
-        "llm_model": settings.LLM_MODEL
+        "llm_model": settings.LLM_MODEL,
+        "groq_model": settings.GROQ_MODEL,
+        "groq_configured": bool(settings.GROQ_API_KEY and settings.GROQ_API_KEY != "your_groq_api_key_here"),
     }

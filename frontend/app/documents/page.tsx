@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   BookOpen,
   Upload,
@@ -21,7 +21,8 @@ import { api } from '@/lib/api';
 import { CollegeDocument, BulkUploadStage, DocumentStatusItem } from '@/types';
 
 const MAX_BATCH_FILES = 50;
-const UPLOAD_SUB_BATCH_SIZE = 10;
+const UPLOAD_SUB_BATCH_SIZE = 5;
+const BATCH_STORAGE_KEY = 'campusmind_active_batch';
 const SUPPORTED_EXTENSIONS = new Set(['pdf', 'docx', 'doc', 'xlsx', 'xls', 'csv', 'txt']);
 
 const CATEGORY_OPTIONS = [
@@ -32,15 +33,29 @@ const CATEGORY_OPTIONS = [
   { value: 'general', label: 'Student Handbook / General' },
 ];
 
+const DETAIL_STAGE_LABELS: Record<string, string> = {
+  pending: 'Queued',
+  text_extraction: 'Extracting text',
+  ocr: 'Running OCR',
+  chunking: 'Chunking',
+  embedding_generation: 'Generating embeddings',
+  vector_insertion: 'Indexing vectors',
+  completed: 'Completed',
+  failed: 'Failed',
+};
+
 interface QueuedUploadItem {
   localId: string;
-  file: File;
+  file?: File;
+  fileName: string;
+  fileSize: number;
   title: string;
   category: string;
   academicYear: string;
   customMeta: boolean;
   isEditing: boolean;
   stage: BulkUploadStage;
+  detailStage?: string | null;
   documentId?: string;
   pageCount?: number;
   chunkCount?: number;
@@ -78,59 +93,10 @@ export default function DocumentsPage() {
   const [batchError, setBatchError] = useState<string | null>(null);
   const [isBatchUploading, setIsBatchUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const queueRef = useRef<QueuedUploadItem[]>([]);
+  queueRef.current = queue;
 
-  useEffect(() => {
-    loadDocuments();
-  }, []);
-
-  // Poll backend for any queued/processing items in the modal queue
-  useEffect(() => {
-    const activeItems = queue.filter(
-      (item) => item.documentId && item.stage === 'processing'
-    );
-    if (activeItems.length === 0) return;
-
-    const timer = setTimeout(async () => {
-      try {
-        const docIds = activeItems.map((i) => i.documentId!);
-        const statuses: DocumentStatusItem[] = await api.getBulkDocumentStatus(docIds);
-        if (!statuses || statuses.length === 0) return;
-
-        const byId = new Map(statuses.map((s) => [s.id, s]));
-        let anyFinished = false;
-
-        setQueue((prev) =>
-          prev.map((item) => {
-            if (!item.documentId) return item;
-            const st = byId.get(item.documentId);
-            if (!st) return item;
-            const mappedStage: BulkUploadStage =
-              st.stage === 'pending' ? 'processing' : st.stage;
-            if (mappedStage === 'completed' || mappedStage === 'failed') {
-              anyFinished = true;
-            }
-            return {
-              ...item,
-              stage: mappedStage,
-              pageCount: st.page_count,
-              chunkCount: st.chunk_count,
-              error: st.error_message || item.error,
-            };
-          })
-        );
-
-        if (anyFinished) {
-          loadDocuments();
-        }
-      } catch (e) {
-        console.error('Status polling error:', e);
-      }
-    }, 1500);
-
-    return () => clearTimeout(timer);
-  }, [queue]);
-
-  const loadDocuments = async () => {
+  const loadDocuments = useCallback(async () => {
     setIsLoading(true);
     try {
       const docs = await api.listDocuments();
@@ -140,7 +106,102 @@ export default function DocumentsPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
+
+  // Load documents and restore any persisted server-tracked batch items on mount
+  useEffect(() => {
+    loadDocuments();
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem(BATCH_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setQueue(parsed);
+          }
+        }
+      } catch (e) {}
+    }
+  }, [loadDocuments]);
+
+  // Persist server-backed items across refreshes
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const persistable = queue
+      .filter((item) => item.documentId)
+      .map(({ file, ...rest }) => rest);
+    if (persistable.length > 0) {
+      localStorage.setItem(BATCH_STORAGE_KEY, JSON.stringify(persistable));
+    } else if (queue.length === 0) {
+      localStorage.removeItem(BATCH_STORAGE_KEY);
+    }
+  }, [queue]);
+
+  const hasActiveQueueJobs = queue.some(
+    (item) => item.documentId && item.stage === 'processing'
+  );
+  const hasActiveVaultJobs = documents.some(
+    (d) => d.processing_status === 'uploaded' || d.processing_status === 'processing'
+  );
+  const shouldPoll = hasActiveQueueJobs || hasActiveVaultJobs;
+
+  // Resilient interval polling: keeps running even if an individual poll fails or returns empty
+  useEffect(() => {
+    if (!shouldPoll) return;
+    let cancelled = false;
+
+    const pollStatuses = async () => {
+      try {
+        const activeQueueIds = queueRef.current
+          .filter((item) => item.documentId && item.stage === 'processing')
+          .map((item) => item.documentId!);
+
+        if (activeQueueIds.length > 0) {
+          const statuses: DocumentStatusItem[] = await api.getBulkDocumentStatus(activeQueueIds);
+          if (!cancelled && Array.isArray(statuses) && statuses.length > 0) {
+            const byId = new Map(statuses.map((s) => [s.id, s]));
+            let anyFinished = false;
+
+            setQueue((prev) =>
+              prev.map((item) => {
+                if (!item.documentId) return item;
+                const st = byId.get(item.documentId);
+                if (!st) return item;
+                const mappedStage: BulkUploadStage =
+                  st.stage === 'pending' ? 'processing' : st.stage;
+                if (mappedStage === 'completed' || mappedStage === 'failed') {
+                  anyFinished = true;
+                }
+                return {
+                  ...item,
+                  stage: mappedStage,
+                  detailStage: st.detail_stage || mappedStage,
+                  pageCount: st.page_count,
+                  chunkCount: st.chunk_count,
+                  error: st.error_message || item.error,
+                };
+              })
+            );
+
+            if (anyFinished) {
+              loadDocuments();
+            }
+          }
+        } else if (hasActiveVaultJobs) {
+          await loadDocuments();
+        }
+      } catch (e) {
+        console.error('Status polling error (retrying on next tick):', e);
+      }
+    };
+
+    pollStatuses();
+    const interval = setInterval(pollStatuses, 1500);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [shouldPoll, hasActiveVaultJobs, loadDocuments]);
 
   const addFilesToQueue = (incoming: FileList | File[]) => {
     setBatchError(null);
@@ -161,7 +222,7 @@ export default function DocumentsPage() {
         );
       }
 
-      const existingKeys = new Set(prev.map((q) => `${q.file.name}:${q.file.size}`));
+      const existingKeys = new Set(prev.map((q) => `${q.fileName}:${q.fileSize}`));
       const newItems: QueuedUploadItem[] = [];
 
       for (const file of slice) {
@@ -173,12 +234,15 @@ export default function DocumentsPage() {
         newItems.push({
           localId: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
           file,
+          fileName: file.name,
+          fileSize: file.size,
           title: deriveDefaultTitle(file.name),
           category: defaultCategory,
           academicYear: defaultYear,
           customMeta: false,
           isEditing: false,
           stage: supported ? 'pending' : 'failed',
+          detailStage: supported ? 'pending' : 'failed',
           error: supported
             ? undefined
             : 'Unsupported file type. Allowed: PDF, DOCX, XLSX, CSV, TXT.',
@@ -217,26 +281,36 @@ export default function DocumentsPage() {
     setQueue((prev) => prev.filter((item) => item.localId !== localId));
   };
 
-  const uploadSubBatch = async (itemsToUpload: QueuedUploadItem[]) => {
-    if (itemsToUpload.length === 0) return;
+  const clearQueue = () => {
+    setQueue([]);
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(BATCH_STORAGE_KEY);
+    }
+  };
 
-    const targetIds = new Set(itemsToUpload.map((i) => i.localId));
+  const uploadSubBatch = async (itemsToUpload: QueuedUploadItem[]) => {
+    const uploadable = itemsToUpload.filter((i) => i.file);
+    if (uploadable.length === 0) return;
+
+    const targetIds = new Set(uploadable.map((i) => i.localId));
     setQueue((prev) =>
       prev.map((item) =>
-        targetIds.has(item.localId) ? { ...item, stage: 'uploading', error: undefined } : item
+        targetIds.has(item.localId)
+          ? { ...item, stage: 'uploading', detailStage: 'uploading', error: undefined }
+          : item
       )
     );
 
     const formData = new FormData();
-    const metadataPayload = itemsToUpload.map((item) => ({
-      title: item.title.trim() || deriveDefaultTitle(item.file.name),
+    const metadataPayload = uploadable.map((item) => ({
+      title: item.title.trim() || deriveDefaultTitle(item.fileName),
       document_category: item.category,
       academic_year: item.academicYear,
       version: '1.0',
     }));
 
-    itemsToUpload.forEach((item) => {
-      formData.append('files', item.file);
+    uploadable.forEach((item) => {
+      if (item.file) formData.append('files', item.file);
     });
     formData.append('metadata_json', JSON.stringify(metadataPayload));
     formData.append('default_category', defaultCategory);
@@ -246,17 +320,18 @@ export default function DocumentsPage() {
       const response = await api.bulkUploadDocuments(formData);
       setQueue((prev) =>
         prev.map((item) => {
-          const idx = itemsToUpload.findIndex((t) => t.localId === item.localId);
+          const idx = uploadable.findIndex((t) => t.localId === item.localId);
           if (idx === -1) return item;
           const resItem = response.items[idx];
           if (!resItem) {
-            return { ...item, stage: 'failed', error: 'Missing server response for file.' };
+            return { ...item, stage: 'failed', detailStage: 'failed', error: 'Missing server response for file.' };
           }
           if (resItem.status === 'queued' && resItem.document_id) {
             return {
               ...item,
               documentId: resItem.document_id,
               stage: 'processing',
+              detailStage: 'text_extraction',
               error: undefined,
             };
           }
@@ -264,6 +339,7 @@ export default function DocumentsPage() {
             ...item,
             documentId: resItem.document_id || item.documentId,
             stage: 'failed',
+            detailStage: 'failed',
             error: resItem.error || 'Rejected during upload.',
           };
         })
@@ -272,7 +348,7 @@ export default function DocumentsPage() {
       setQueue((prev) =>
         prev.map((item) =>
           targetIds.has(item.localId)
-            ? { ...item, stage: 'failed', error: err.message || 'Upload failed' }
+            ? { ...item, stage: 'failed', detailStage: 'failed', error: err.message || 'Upload failed' }
             : item
         )
       );
@@ -281,7 +357,7 @@ export default function DocumentsPage() {
 
   const handleUploadAll = async () => {
     setBatchError(null);
-    const pendingItems = queue.filter((item) => item.stage === 'pending');
+    const pendingItems = queue.filter((item) => item.stage === 'pending' && item.file);
     if (pendingItems.length === 0) return;
 
     setIsBatchUploading(true);
@@ -297,19 +373,20 @@ export default function DocumentsPage() {
   };
 
   const handleRetryQueueItem = async (item: QueuedUploadItem) => {
-    if (!isSupportedFile(item.file.name)) return;
+    if (!isSupportedFile(item.fileName)) return;
 
-    if (item.documentId && item.error && !item.error.toLowerCase().includes('duplicate')) {
-      updateQueueItem(item.localId, { stage: 'processing', error: undefined });
+    if (item.documentId && !(item.error || '').toLowerCase().includes('duplicate')) {
+      updateQueueItem(item.localId, { stage: 'processing', detailStage: 'pending', error: undefined });
       try {
         await api.retryDocument(item.documentId);
       } catch (err: any) {
         updateQueueItem(item.localId, {
           stage: 'failed',
+          detailStage: 'failed',
           error: err.message || 'Retry failed',
         });
       }
-    } else {
+    } else if (item.file) {
       await uploadSubBatch([{ ...item, stage: 'pending', error: undefined }]);
     }
   };
@@ -318,7 +395,7 @@ export default function DocumentsPage() {
     const failedRetryable = queue.filter(
       (i) =>
         i.stage === 'failed' &&
-        isSupportedFile(i.file.name) &&
+        isSupportedFile(i.fileName) &&
         !(i.error || '').toLowerCase().includes('duplicate')
     );
     if (failedRetryable.length === 0) return;
@@ -328,13 +405,13 @@ export default function DocumentsPage() {
       const serverDocIds = failedRetryable
         .filter((i) => i.documentId)
         .map((i) => i.documentId!);
-      const clientRetryFiles = failedRetryable.filter((i) => !i.documentId);
+      const clientRetryFiles = failedRetryable.filter((i) => !i.documentId && i.file);
 
       if (serverDocIds.length > 0) {
         setQueue((prev) =>
           prev.map((item) =>
             item.documentId && serverDocIds.includes(item.documentId)
-              ? { ...item, stage: 'processing', error: undefined }
+              ? { ...item, stage: 'processing', detailStage: 'pending', error: undefined }
               : item
           )
         );
@@ -359,7 +436,6 @@ export default function DocumentsPage() {
           d.id === docId ? { ...d, processing_status: 'uploaded', error_message: undefined } : d
         )
       );
-      setTimeout(loadDocuments, 2000);
     } catch (e) {
       console.error(e);
     }
@@ -370,6 +446,7 @@ export default function DocumentsPage() {
     try {
       await api.deleteDocument(docId);
       setDocuments((prev) => prev.filter((d) => d.id !== docId));
+      setQueue((prev) => prev.filter((q) => q.documentId !== docId));
     } catch (e) {
       console.error(e);
     }
@@ -394,8 +471,9 @@ export default function DocumentsPage() {
   const retryableFailedCount = queue.filter(
     (i) =>
       i.stage === 'failed' &&
-      isSupportedFile(i.file.name) &&
-      !(i.error || '').toLowerCase().includes('duplicate')
+      isSupportedFile(i.fileName) &&
+      !(i.error || '').toLowerCase().includes('duplicate') &&
+      (Boolean(i.documentId) || Boolean(i.file))
   ).length;
   const overallProgressPercent =
     totalCount === 0
@@ -420,12 +498,14 @@ export default function DocumentsPage() {
             <Loader2 className="h-2.5 w-2.5 animate-spin" /> Uploading
           </span>
         );
-      case 'processing':
+      case 'processing': {
+        const subLabel = item.detailStage ? DETAIL_STAGE_LABELS[item.detailStage] || 'Processing' : 'Processing';
         return (
           <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-            <Loader2 className="h-2.5 w-2.5 animate-spin" /> Processing
+            <Loader2 className="h-2.5 w-2.5 animate-spin" /> {subLabel}
           </span>
         );
+      }
       case 'completed':
         return (
           <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -460,7 +540,7 @@ export default function DocumentsPage() {
       case 'indexed':
         return (
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-            <CheckCircle className="h-3 w-3" /> Indexed
+            <CheckCircle className="h-3 w-3" /> Completed
           </span>
         );
       case 'processing':
@@ -503,7 +583,7 @@ export default function DocumentsPage() {
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white font-medium text-xs hover:bg-indigo-700 transition shadow-sm"
         >
           <Upload className="h-4 w-4" />
-          Bulk Upload & Ingest
+          Bulk Upload & Ingest {processingCount > 0 ? `(${processingCount} running)` : ''}
         </button>
       </div>
 
@@ -545,7 +625,7 @@ export default function DocumentsPage() {
 
       {/* Documents Grid */}
       <div className="mt-6">
-        {isLoading ? (
+        {isLoading && documents.length === 0 ? (
           <div className="p-12 text-center text-xs text-slate-400">Loading documents...</div>
         ) : filteredDocs.length === 0 ? (
           <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">
@@ -764,7 +844,7 @@ export default function DocumentsPage() {
                     {!isBatchUploading && (
                       <button
                         type="button"
-                        onClick={() => setQueue([])}
+                        onClick={clearQueue}
                         className="text-[11px] text-slate-500 hover:text-red-600 font-medium"
                       >
                         Clear Queue
@@ -789,7 +869,7 @@ export default function DocumentsPage() {
                                 {getQueueStageBadge(item)}
                               </div>
                               <div className="text-[11px] text-slate-500 font-mono truncate mt-0.5">
-                                {item.file.name} • {formatFileSize(item.file.size)} •{' '}
+                                {item.fileName} • {formatFileSize(item.fileSize)} •{' '}
                                 {CATEGORY_OPTIONS.find((c) => c.value === item.category)?.label ||
                                   item.category}{' '}
                                 • AY {item.academicYear}
@@ -822,8 +902,9 @@ export default function DocumentsPage() {
                               </button>
                             )}
                             {item.stage === 'failed' &&
-                              isSupportedFile(item.file.name) &&
-                              !(item.error || '').toLowerCase().includes('duplicate') && (
+                              isSupportedFile(item.fileName) &&
+                              !(item.error || '').toLowerCase().includes('duplicate') &&
+                              (Boolean(item.documentId) || Boolean(item.file)) && (
                                 <button
                                   type="button"
                                   onClick={() => handleRetryQueueItem(item)}

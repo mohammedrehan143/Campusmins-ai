@@ -68,3 +68,34 @@ class StorageService:
                 logger.error(f"Error fetching from Supabase storage: {e}")
 
         return None
+
+    @staticmethod
+    def delete_file(storage_path: str) -> None:
+        """Deletes file from local disk and/or Supabase Storage bucket."""
+        if storage_path and os.path.exists(storage_path):
+            try:
+                os.remove(storage_path)
+            except OSError:
+                pass
+
+        local_candidate = os.path.join(settings.STORAGE_DIR, os.path.basename(storage_path or ""))
+        if os.path.exists(local_candidate):
+            try:
+                os.remove(local_candidate)
+            except OSError:
+                pass
+
+        if storage_path and "/" in storage_path and settings.SUPABASE_URL:
+            key = settings.SUPABASE_SERVICE_ROLE_KEY or settings.SUPABASE_ANON_KEY
+            if not key:
+                return
+            bucket = settings.STORAGE_BUCKET_NAME or "college-documents"
+            prefix = f"{bucket}/"
+            object_name = storage_path[len(prefix):] if storage_path.startswith(prefix) else storage_path
+            url = f"{settings.SUPABASE_URL.rstrip('/')}/storage/v1/object/{bucket}/{object_name}"
+            headers = {"Authorization": f"Bearer {key}", "apikey": key}
+            try:
+                with httpx.Client(timeout=20.0) as client:
+                    client.delete(url, headers=headers)
+            except Exception as e:
+                logger.warning(f"Failed to delete object from Supabase storage: {e}")

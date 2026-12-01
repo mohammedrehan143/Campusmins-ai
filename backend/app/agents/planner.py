@@ -24,9 +24,14 @@ class QueryPlanningAgent:
                 })
             elif "backlog" in query_lower and ("placement" in query_lower or "placements" in query_lower):
                 sub_queries.append({
-                    "sub_query": "campus placement eligibility backlogs allowed",
+                    "sub_query": f"{query} - campus placement eligibility criteria backlogs CGPA",
                     "target_category": "placements"
                 })
+                if "cgpa" in query_lower or "gpa" in query_lower:
+                    sub_queries.append({
+                        "sub_query": "academic regulations CGPA passing credit requirements",
+                        "target_category": "academic_regulations"
+                    })
                 sub_queries.append({
                     "sub_query": "examination rules active backlogs clearing",
                     "target_category": "examination"

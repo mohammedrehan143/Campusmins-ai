@@ -183,3 +183,181 @@ def test_multi_document_rag_query_after_bulk_upload(client, admin_headers, stude
     cited_titles = {c["document_title"] for c in chat_data["citations"]}
     assert "Attendance Policy 2026" in cited_titles
     assert "Placement Policy 2026" in cited_titles
+
+
+def test_bulk_upload_7_documents_simultaneously(client, admin_headers):
+    files = [
+        ("files", (f"seven_doc_{i}.txt", f"Circular {i}: Mandatory rule code SEV-{i}-2026.".encode(), "text/plain"))
+        for i in range(7)
+    ]
+    res = client.post("/api/v1/documents/bulk-upload", headers=admin_headers, files=files)
+    assert res.status_code == 202
+    data = res.json()
+    assert data["total_submitted"] == 7
+    assert data["accepted_count"] == 7
+
+    doc_ids = [item["document_id"] for item in data["items"]]
+    status_res = client.post("/api/v1/documents/bulk/status", json={"document_ids": doc_ids})
+    assert status_res.status_code == 200
+    assert all(s["stage"] == "completed" and s["processing_status"] == "indexed" for s in status_res.json())
+
+
+def test_corrupted_pdf_fails_cleanly_without_corrupting_batch(client, admin_headers):
+    files = [
+        ("files", ("corrupted.pdf", b"%PDF-1.4\nnot-a-valid-pdf-body", "application/pdf")),
+        ("files", ("healthy.txt", b"Section 1.1 Valid policy content.", "text/plain")),
+    ]
+    res = client.post("/api/v1/documents/bulk-upload", headers=admin_headers, files=files)
+    assert res.status_code == 202
+    doc_ids = [item["document_id"] for item in res.json()["items"]]
+
+    status_res = client.post("/api/v1/documents/bulk/status", json={"document_ids": doc_ids})
+    assert status_res.status_code == 200
+    statuses = status_res.json()
+    assert statuses[0]["processing_status"] == "failed"
+    assert statuses[0]["stage"] == "failed"
+    assert statuses[0]["chunk_count"] == 0
+    assert statuses[0]["error_message"]
+    assert statuses[1]["processing_status"] == "indexed"
+    assert statuses[1]["stage"] == "completed"
+
+
+def test_scanned_pdf_ocr_and_income_certificate_rag(client, admin_headers, student_headers):
+    import pymupdf
+
+    # Render an image-only PDF (zero selectable text) containing certificate fields
+    src_doc = pymupdf.open()
+    src_page = src_doc.new_page(width=800, height=500)
+    lines = [
+        "GOVERNMENT OF KARNATAKA",
+        "INCOME AND CASTE CERTIFICATE",
+        "Annual Family Income: Rs. 84,000",
+        "Financial Year: 2025-2026",
+        "Date of Issue: 18/07/2025",
+        "Issuing Authority: Tahsildar, Yelahanka Taluk",
+    ]
+    y = 60
+    for ln in lines:
+        src_page.insert_text((50, y), ln, fontsize=18)
+        y += 45
+    pix = src_page.get_pixmap(dpi=150)
+    img_bytes = pix.tobytes("png")
+    src_doc.close()
+
+    scanned_doc = pymupdf.open()
+    scanned_page = scanned_doc.new_page(width=800, height=500)
+    scanned_page.insert_image(scanned_page.rect, stream=img_bytes)
+    scanned_pdf_bytes = scanned_doc.tobytes()
+    scanned_doc.close()
+
+    up_res = client.post(
+        "/api/v1/documents/bulk-upload",
+        headers=admin_headers,
+        files=[("files", ("income_cert_scan.pdf", scanned_pdf_bytes, "application/pdf"))],
+        data={"metadata_json": json.dumps([{"title": "Income Certificate Scan", "document_category": "general"}])},
+    )
+    assert up_res.status_code == 202
+    doc_id = up_res.json()["items"][0]["document_id"]
+
+    st = client.get(f"/api/v1/documents/{doc_id}/status").json()
+    assert st["processing_status"] == "indexed"
+    assert st["chunk_count"] >= 1
+
+    # Verify chunks endpoint requires auth and returns OCR-extracted values
+    assert client.get(f"/api/v1/documents/{doc_id}/chunks").status_code == 401
+    chunks_res = client.get(f"/api/v1/documents/{doc_id}/chunks", headers=student_headers)
+    assert chunks_res.status_code == 200
+    chunk_text = chunks_res.json()[0]["content"]
+    assert "84,000" in chunk_text or "84000" in chunk_text
+
+    # Ask certificate questions + unanswerable question
+    for q, expected_sub in [
+        ("What is the income mentioned in this document?", "84"),
+        ("What is the exact annual income?", "84"),
+        ("Which financial year does the certificate belong to?", "2025-2026"),
+        ("When was the certificate issued?", "18/07/2025"),
+        ("Who issued this certificate?", "Tahsildar"),
+    ]:
+        chat_res = client.post("/api/v1/chat", headers=student_headers, json={"message": q})
+        assert chat_res.status_code == 200
+        body = chat_res.json()
+        assert body["answer_status"] == "grounded", f"Unexpected abstention for '{q}': {body}"
+        assert expected_sub.lower() in body["answer"].lower(), f"Missing '{expected_sub}' in '{body['answer']}'"
+
+    # Unanswerable query still abstains
+    abstain_res = client.post(
+        "/api/v1/chat",
+        headers=student_headers,
+        json={"message": "What is the helicopter landing fee on campus?"},
+    )
+    assert abstain_res.status_code == 200
+    assert abstain_res.json()["answer_status"] == "unsupported"
+
+
+def test_placement_cgpa_and_backlog_multi_doc_rag(client, admin_headers, student_headers):
+    up = client.post(
+        "/api/v1/documents/bulk-upload",
+        headers=admin_headers,
+        files=[
+            ("files", ("placement_rules.txt", b"Section 1.1 Placement Eligibility: Minimum 7.0 CGPA and at most 1 active backlog allowed.", "text/plain")),
+            ("files", ("academic_regs.txt", b"Section 2.2 Academic Standing: Students with 7.5 CGPA meet good academic standing and minimum 5.0 CGPA to pass.", "text/plain")),
+        ],
+        data={
+            "metadata_json": json.dumps([
+                {"title": "Placement Policy 2026", "document_category": "placements"},
+                {"title": "Academic Regulations 2026", "document_category": "academic_regulations"},
+            ])
+        },
+    )
+    assert up.status_code == 202
+
+    res = client.post(
+        "/api/v1/chat",
+        headers=student_headers,
+        json={"message": "Am I eligible for placements with a 7.5 CGPA and one backlog?"},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["answer_status"] == "grounded"
+    titles = {c["document_title"] for c in data["citations"]}
+    assert "Placement Policy 2026" in titles
+    assert "Academic Regulations 2026" in titles
+
+
+def test_groq_llm_provider_fallback(monkeypatch):
+    from app.agents.reasoning import ReasoningAgent
+    from app.core.config import settings
+
+    class DummyResponse:
+        status_code = 200
+        def json(self):
+            return {"choices": [{"message": {"content": "Annual income is Rs. 84,000 per Income Certificate (Page 1)."}}]}
+
+    class DummyClient:
+        def __init__(self, *args, **kwargs):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def post(self, url, headers=None, json=None):
+            assert "api.groq.com" in url
+            return DummyResponse()
+
+    monkeypatch.setattr(settings, "AI_PROVIDER", "groq")
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "gsk_test_dummy")
+    monkeypatch.setattr("app.agents.reasoning.httpx.Client", DummyClient)
+
+    out = ReasoningAgent.execute({
+        "query": "What is the income mentioned in this document?",
+        "evidences": [{
+            "document_title": "Income Certificate",
+            "page_number": 1,
+            "section_title": "General",
+            "academic_year": "2025-2026",
+            "content": "Annual Income: Rs. 84,000",
+        }],
+        "reasoning_steps": [],
+    })
+    assert "84,000" in out["reasoning_summary"]
+    assert any("groq:" in s for s in out["reasoning_steps"])
