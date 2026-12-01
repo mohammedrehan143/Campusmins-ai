@@ -120,7 +120,7 @@ Add the following in **Settings** -> **Environment Variables**:
 
 | Variable | Description | Value |
 | :--- | :--- | :--- |
-| `NEXT_PUBLIC_API_URL` | FastAPI backend URL | `https://campusmind-backend.onrender.com/api/v1` |
+| `NEXT_PUBLIC_API_URL` | FastAPI backend URL | `https://campusmins-ai.onrender.com/api/v1` |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase Project URL | `https://[PROJECT-REF].supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase Legacy/Publishable Key | `eyJhbGci...` |
 
@@ -134,7 +134,7 @@ Once all tiers are deployed, perform this 5-minute smoke test:
 
 1. **Backend Health Check:**
    ```bash
-   curl -s https://[YOUR-RENDER-APP].onrender.com/api/v1/health
+   curl -s https://campusmins-ai.onrender.com/api/v1/health
    # Expected response: {"status":"healthy","version":"1.0.0",...}
    ```
 2. **Frontend Availability:**

@@ -1,4 +1,4 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "https://campusmins-ai.onrender.com/api/v1";
 
 function getAuthHeader(): Record<string, string> {
   if (typeof window !== "undefined") {
