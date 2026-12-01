@@ -33,12 +33,15 @@ class IngestionService:
         doc.processing_status = "processing"
         db.commit()
 
+        file_path = doc.storage_path
+        local_candidate = os.path.join(settings.STORAGE_DIR, os.path.basename(file_path))
+        bucket_prefix = f"{settings.STORAGE_BUCKET_NAME or 'college-documents'}/"
+        is_remote_stored = doc.storage_path.startswith(bucket_prefix)
+
         try:
             # Resolve file path (local cache or fetch from Supabase Storage)
-            file_path = doc.storage_path
             if not os.path.exists(file_path):
                 from app.services.storage import StorageService
-                local_candidate = os.path.join(settings.STORAGE_DIR, os.path.basename(file_path))
                 if os.path.exists(local_candidate):
                     file_path = local_candidate
                 else:
@@ -101,3 +104,9 @@ class IngestionService:
                 db.commit()
                 db.refresh(failed_doc)
             raise e
+        finally:
+            if is_remote_stored and os.path.exists(local_candidate):
+                try:
+                    os.remove(local_candidate)
+                except OSError:
+                    pass

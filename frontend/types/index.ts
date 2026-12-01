@@ -62,6 +62,38 @@ export interface CollegeDocument {
   updated_at: string;
 }
 
+export type BulkUploadStage = 'pending' | 'uploading' | 'processing' | 'completed' | 'failed';
+
+export interface BulkUploadItemResult {
+  filename: string;
+  title: string;
+  document_id?: string | null;
+  status: string;
+  stage: BulkUploadStage;
+  processing_status?: string | null;
+  file_size_bytes: number;
+  error?: string | null;
+}
+
+export interface BulkUploadResponse {
+  total_submitted: number;
+  accepted_count: number;
+  rejected_count: number;
+  items: BulkUploadItemResult[];
+}
+
+export interface DocumentStatusItem {
+  id: string;
+  title: string;
+  filename: string;
+  processing_status: string;
+  stage: BulkUploadStage;
+  chunk_count: number;
+  page_count: number;
+  file_size_bytes: number;
+  error_message?: string | null;
+}
+
 export interface PolicyConflict {
   id: string;
   document_id_a: string;

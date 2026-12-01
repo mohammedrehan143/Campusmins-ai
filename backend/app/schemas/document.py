@@ -58,3 +58,48 @@ class DocumentChunkResponse(BaseModel):
         if isinstance(v, uuid.UUID):
             return str(v)
         return v
+
+
+class BulkUploadItemResult(BaseModel):
+    filename: str
+    title: str
+    document_id: Optional[str] = None
+    status: str  # queued, duplicate, failed
+    stage: str   # pending, processing, completed, failed
+    processing_status: Optional[str] = None
+    file_size_bytes: int = 0
+    error: Optional[str] = None
+
+
+class BulkUploadResponse(BaseModel):
+    total_submitted: int
+    accepted_count: int
+    rejected_count: int
+    items: List[BulkUploadItemResult]
+
+
+class BulkStatusRequest(BaseModel):
+    document_ids: List[str]
+
+
+class DocumentStatusItem(BaseModel):
+    id: str
+    title: str
+    filename: str
+    processing_status: str
+    stage: str  # pending, processing, completed, failed
+    chunk_count: int = 0
+    page_count: int = 0
+    file_size_bytes: int = 0
+    error_message: Optional[str] = None
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def convert_uuid(cls, v: Any) -> Any:
+        if isinstance(v, uuid.UUID):
+            return str(v)
+        return v
+
+
+class BulkRetryRequest(BaseModel):
+    document_ids: List[str]

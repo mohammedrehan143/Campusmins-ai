@@ -1,23 +1,67 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen,
   Upload,
   Search,
-  Filter,
-  FileText,
   CheckCircle,
   AlertCircle,
   Clock,
   Trash2,
   X,
-  FileSpreadsheet,
-  Layers,
-  Sparkles
+  RotateCcw,
+  FileText,
+  Edit3,
+  Check,
+  Loader2,
+  Files
 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { CollegeDocument } from '@/types';
+import { CollegeDocument, BulkUploadStage, DocumentStatusItem } from '@/types';
+
+const MAX_BATCH_FILES = 50;
+const UPLOAD_SUB_BATCH_SIZE = 10;
+const SUPPORTED_EXTENSIONS = new Set(['pdf', 'docx', 'doc', 'xlsx', 'xls', 'csv', 'txt']);
+
+const CATEGORY_OPTIONS = [
+  { value: 'academic_regulations', label: 'Academic Regulations' },
+  { value: 'placements', label: 'Placements & Internships' },
+  { value: 'examination', label: 'Examination Guidelines' },
+  { value: 'circulars', label: 'Department Circulars' },
+  { value: 'general', label: 'Student Handbook / General' },
+];
+
+interface QueuedUploadItem {
+  localId: string;
+  file: File;
+  title: string;
+  category: string;
+  academicYear: string;
+  customMeta: boolean;
+  isEditing: boolean;
+  stage: BulkUploadStage;
+  documentId?: string;
+  pageCount?: number;
+  chunkCount?: number;
+  error?: string;
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function deriveDefaultTitle(filename: string): string {
+  const withoutExt = filename.replace(/\.[^/.]+$/, '');
+  return withoutExt.replace(/[_-]+/g, ' ').trim() || filename;
+}
+
+function isSupportedFile(filename: string): boolean {
+  const ext = filename.includes('.') ? filename.split('.').pop()!.toLowerCase() : '';
+  return SUPPORTED_EXTENSIONS.has(ext);
+}
 
 export default function DocumentsPage() {
   const [documents, setDocuments] = useState<CollegeDocument[]>([]);
@@ -26,18 +70,65 @@ export default function DocumentsPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
 
-  // Upload Form State
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [uploadTitle, setUploadTitle] = useState('');
-  const [uploadCategory, setUploadCategory] = useState('academic_regulations');
-  const [uploadYear, setUploadYear] = useState('2025-2026');
-  const [uploadVersion, setUploadVersion] = useState('1.0');
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
+  // Bulk Upload State
+  const [queue, setQueue] = useState<QueuedUploadItem[]>([]);
+  const [defaultCategory, setDefaultCategory] = useState('academic_regulations');
+  const [defaultYear, setDefaultYear] = useState('2025-2026');
+  const [isDragging, setIsDragging] = useState(false);
+  const [batchError, setBatchError] = useState<string | null>(null);
+  const [isBatchUploading, setIsBatchUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     loadDocuments();
   }, []);
+
+  // Poll backend for any queued/processing items in the modal queue
+  useEffect(() => {
+    const activeItems = queue.filter(
+      (item) => item.documentId && item.stage === 'processing'
+    );
+    if (activeItems.length === 0) return;
+
+    const timer = setTimeout(async () => {
+      try {
+        const docIds = activeItems.map((i) => i.documentId!);
+        const statuses: DocumentStatusItem[] = await api.getBulkDocumentStatus(docIds);
+        if (!statuses || statuses.length === 0) return;
+
+        const byId = new Map(statuses.map((s) => [s.id, s]));
+        let anyFinished = false;
+
+        setQueue((prev) =>
+          prev.map((item) => {
+            if (!item.documentId) return item;
+            const st = byId.get(item.documentId);
+            if (!st) return item;
+            const mappedStage: BulkUploadStage =
+              st.stage === 'pending' ? 'processing' : st.stage;
+            if (mappedStage === 'completed' || mappedStage === 'failed') {
+              anyFinished = true;
+            }
+            return {
+              ...item,
+              stage: mappedStage,
+              pageCount: st.page_count,
+              chunkCount: st.chunk_count,
+              error: st.error_message || item.error,
+            };
+          })
+        );
+
+        if (anyFinished) {
+          loadDocuments();
+        }
+      } catch (e) {
+        console.error('Status polling error:', e);
+      }
+    }, 1500);
+
+    return () => clearTimeout(timer);
+  }, [queue]);
 
   const loadDocuments = async () => {
     setIsLoading(true);
@@ -51,33 +142,226 @@ export default function DocumentsPage() {
     }
   };
 
-  const handleUploadSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!uploadFile || !uploadTitle.trim()) {
-      setUploadError('Please provide a file and a title');
-      return;
-    }
+  const addFilesToQueue = (incoming: FileList | File[]) => {
+    setBatchError(null);
+    const fileArray = Array.from(incoming);
+    if (fileArray.length === 0) return;
 
-    setIsUploading(true);
-    setUploadError(null);
+    setQueue((prev) => {
+      const availableSlots = MAX_BATCH_FILES - prev.length;
+      if (availableSlots <= 0) {
+        setBatchError(`Batch limit reached: maximum ${MAX_BATCH_FILES} files allowed per batch.`);
+        return prev;
+      }
+
+      const slice = fileArray.slice(0, availableSlots);
+      if (fileArray.length > availableSlots) {
+        setBatchError(
+          `Only ${availableSlots} more file(s) added. Maximum ${MAX_BATCH_FILES} files allowed per batch.`
+        );
+      }
+
+      const existingKeys = new Set(prev.map((q) => `${q.file.name}:${q.file.size}`));
+      const newItems: QueuedUploadItem[] = [];
+
+      for (const file of slice) {
+        const key = `${file.name}:${file.size}`;
+        if (existingKeys.has(key)) continue;
+        existingKeys.add(key);
+
+        const supported = isSupportedFile(file.name);
+        newItems.push({
+          localId: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+          file,
+          title: deriveDefaultTitle(file.name),
+          category: defaultCategory,
+          academicYear: defaultYear,
+          customMeta: false,
+          isEditing: false,
+          stage: supported ? 'pending' : 'failed',
+          error: supported
+            ? undefined
+            : 'Unsupported file type. Allowed: PDF, DOCX, XLSX, CSV, TXT.',
+        });
+      }
+
+      return [...prev, ...newItems];
+    });
+  };
+
+  const handleDefaultCategoryChange = (newCat: string) => {
+    setDefaultCategory(newCat);
+    setQueue((prev) =>
+      prev.map((item) =>
+        item.stage === 'pending' && !item.customMeta ? { ...item, category: newCat } : item
+      )
+    );
+  };
+
+  const handleDefaultYearChange = (newYear: string) => {
+    setDefaultYear(newYear);
+    setQueue((prev) =>
+      prev.map((item) =>
+        item.stage === 'pending' && !item.customMeta ? { ...item, academicYear: newYear } : item
+      )
+    );
+  };
+
+  const updateQueueItem = (localId: string, patch: Partial<QueuedUploadItem>) => {
+    setQueue((prev) =>
+      prev.map((item) => (item.localId === localId ? { ...item, ...patch } : item))
+    );
+  };
+
+  const removeQueueItem = (localId: string) => {
+    setQueue((prev) => prev.filter((item) => item.localId !== localId));
+  };
+
+  const uploadSubBatch = async (itemsToUpload: QueuedUploadItem[]) => {
+    if (itemsToUpload.length === 0) return;
+
+    const targetIds = new Set(itemsToUpload.map((i) => i.localId));
+    setQueue((prev) =>
+      prev.map((item) =>
+        targetIds.has(item.localId) ? { ...item, stage: 'uploading', error: undefined } : item
+      )
+    );
 
     const formData = new FormData();
-    formData.append('file', uploadFile);
-    formData.append('title', uploadTitle);
-    formData.append('document_category', uploadCategory);
-    formData.append('academic_year', uploadYear);
-    formData.append('version', uploadVersion);
+    const metadataPayload = itemsToUpload.map((item) => ({
+      title: item.title.trim() || deriveDefaultTitle(item.file.name),
+      document_category: item.category,
+      academic_year: item.academicYear,
+      version: '1.0',
+    }));
+
+    itemsToUpload.forEach((item) => {
+      formData.append('files', item.file);
+    });
+    formData.append('metadata_json', JSON.stringify(metadataPayload));
+    formData.append('default_category', defaultCategory);
+    formData.append('default_academic_year', defaultYear);
 
     try {
-      await api.uploadDocument(formData);
-      setShowUploadModal(false);
-      setUploadFile(null);
-      setUploadTitle('');
-      loadDocuments();
+      const response = await api.bulkUploadDocuments(formData);
+      setQueue((prev) =>
+        prev.map((item) => {
+          const idx = itemsToUpload.findIndex((t) => t.localId === item.localId);
+          if (idx === -1) return item;
+          const resItem = response.items[idx];
+          if (!resItem) {
+            return { ...item, stage: 'failed', error: 'Missing server response for file.' };
+          }
+          if (resItem.status === 'queued' && resItem.document_id) {
+            return {
+              ...item,
+              documentId: resItem.document_id,
+              stage: 'processing',
+              error: undefined,
+            };
+          }
+          return {
+            ...item,
+            documentId: resItem.document_id || item.documentId,
+            stage: 'failed',
+            error: resItem.error || 'Rejected during upload.',
+          };
+        })
+      );
     } catch (err: any) {
-      setUploadError(err.message || 'Upload failed');
+      setQueue((prev) =>
+        prev.map((item) =>
+          targetIds.has(item.localId)
+            ? { ...item, stage: 'failed', error: err.message || 'Upload failed' }
+            : item
+        )
+      );
+    }
+  };
+
+  const handleUploadAll = async () => {
+    setBatchError(null);
+    const pendingItems = queue.filter((item) => item.stage === 'pending');
+    if (pendingItems.length === 0) return;
+
+    setIsBatchUploading(true);
+    try {
+      for (let i = 0; i < pendingItems.length; i += UPLOAD_SUB_BATCH_SIZE) {
+        const chunk = pendingItems.slice(i, i + UPLOAD_SUB_BATCH_SIZE);
+        await uploadSubBatch(chunk);
+      }
+      loadDocuments();
     } finally {
-      setIsUploading(false);
+      setIsBatchUploading(false);
+    }
+  };
+
+  const handleRetryQueueItem = async (item: QueuedUploadItem) => {
+    if (!isSupportedFile(item.file.name)) return;
+
+    if (item.documentId && item.error && !item.error.toLowerCase().includes('duplicate')) {
+      updateQueueItem(item.localId, { stage: 'processing', error: undefined });
+      try {
+        await api.retryDocument(item.documentId);
+      } catch (err: any) {
+        updateQueueItem(item.localId, {
+          stage: 'failed',
+          error: err.message || 'Retry failed',
+        });
+      }
+    } else {
+      await uploadSubBatch([{ ...item, stage: 'pending', error: undefined }]);
+    }
+  };
+
+  const handleRetryAllFailed = async () => {
+    const failedRetryable = queue.filter(
+      (i) =>
+        i.stage === 'failed' &&
+        isSupportedFile(i.file.name) &&
+        !(i.error || '').toLowerCase().includes('duplicate')
+    );
+    if (failedRetryable.length === 0) return;
+
+    setIsBatchUploading(true);
+    try {
+      const serverDocIds = failedRetryable
+        .filter((i) => i.documentId)
+        .map((i) => i.documentId!);
+      const clientRetryFiles = failedRetryable.filter((i) => !i.documentId);
+
+      if (serverDocIds.length > 0) {
+        setQueue((prev) =>
+          prev.map((item) =>
+            item.documentId && serverDocIds.includes(item.documentId)
+              ? { ...item, stage: 'processing', error: undefined }
+              : item
+          )
+        );
+        await api.bulkRetryDocuments(serverDocIds);
+      }
+
+      for (let i = 0; i < clientRetryFiles.length; i += UPLOAD_SUB_BATCH_SIZE) {
+        await uploadSubBatch(clientRetryFiles.slice(i, i + UPLOAD_SUB_BATCH_SIZE));
+      }
+    } catch (err: any) {
+      setBatchError(err.message || 'Failed to retry documents.');
+    } finally {
+      setIsBatchUploading(false);
+    }
+  };
+
+  const handleRetryVaultDoc = async (docId: string) => {
+    try {
+      await api.retryDocument(docId);
+      setDocuments((prev) =>
+        prev.map((d) =>
+          d.id === docId ? { ...d, processing_status: 'uploaded', error_message: undefined } : d
+        )
+      );
+      setTimeout(loadDocuments, 2000);
+    } catch (e) {
+      console.error(e);
     }
   };
 
@@ -99,6 +383,77 @@ export default function DocumentsPage() {
       selectedCategory === 'all' || doc.document_category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
+
+  // Batch Progress Calculations
+  const totalCount = queue.length;
+  const pendingCount = queue.filter((i) => i.stage === 'pending').length;
+  const uploadingCount = queue.filter((i) => i.stage === 'uploading').length;
+  const processingCount = queue.filter((i) => i.stage === 'processing').length;
+  const completedCount = queue.filter((i) => i.stage === 'completed').length;
+  const failedCount = queue.filter((i) => i.stage === 'failed').length;
+  const retryableFailedCount = queue.filter(
+    (i) =>
+      i.stage === 'failed' &&
+      isSupportedFile(i.file.name) &&
+      !(i.error || '').toLowerCase().includes('duplicate')
+  ).length;
+  const overallProgressPercent =
+    totalCount === 0
+      ? 0
+      : Math.round(
+          ((completedCount + failedCount + processingCount * 0.65 + uploadingCount * 0.35) /
+            totalCount) *
+            100
+        );
+
+  const getQueueStageBadge = (item: QueuedUploadItem) => {
+    switch (item.stage) {
+      case 'pending':
+        return (
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+            <Clock className="h-2.5 w-2.5" /> Pending
+          </span>
+        );
+      case 'uploading':
+        return (
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+            <Loader2 className="h-2.5 w-2.5 animate-spin" /> Uploading
+          </span>
+        );
+      case 'processing':
+        return (
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+            <Loader2 className="h-2.5 w-2.5 animate-spin" /> Processing
+          </span>
+        );
+      case 'completed':
+        return (
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <CheckCircle className="h-2.5 w-2.5" /> Completed
+          </span>
+        );
+      case 'failed':
+        return (
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200">
+            <AlertCircle className="h-2.5 w-2.5" /> Failed
+          </span>
+        );
+    }
+  };
+
+  const getStageProgressWidth = (stage: BulkUploadStage) => {
+    switch (stage) {
+      case 'pending':
+        return '0%';
+      case 'uploading':
+        return '35%';
+      case 'processing':
+        return '70%';
+      case 'completed':
+      case 'failed':
+        return '100%';
+    }
+  };
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -123,7 +478,7 @@ export default function DocumentsPage() {
       default:
         return (
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full">
-            Uploaded
+            Pending
           </span>
         );
     }
@@ -139,7 +494,7 @@ export default function DocumentsPage() {
             Institutional Knowledge Vault
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Browse, inspect, and ingest approved college regulations, examination criteria, and circulars.
+            Browse, inspect, and bulk-ingest approved college regulations, examination criteria, and circulars.
           </p>
         </div>
 
@@ -148,7 +503,7 @@ export default function DocumentsPage() {
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white font-medium text-xs hover:bg-indigo-700 transition shadow-sm"
         >
           <Upload className="h-4 w-4" />
-          Ingest New Document
+          Bulk Upload & Ingest
         </button>
       </div>
 
@@ -196,7 +551,9 @@ export default function DocumentsPage() {
           <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">
             <BookOpen className="h-8 w-8 text-slate-300 mx-auto mb-2" />
             <h3 className="text-sm font-semibold text-slate-700">No documents found</h3>
-            <p className="text-xs text-slate-400 mt-1">Upload a college document to index it into the vector store.</p>
+            <p className="text-xs text-slate-400 mt-1">
+              Upload college documents to index them into the vector store.
+            </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -217,6 +574,11 @@ export default function DocumentsPage() {
                   <div className="text-[11px] text-slate-500 font-mono mt-1 truncate">
                     {doc.filename}
                   </div>
+                  {doc.processing_status === 'failed' && doc.error_message && (
+                    <div className="mt-2 p-2 rounded-lg bg-red-50 text-red-700 text-[11px]">
+                      {doc.error_message}
+                    </div>
+                  )}
 
                   <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs text-slate-600">
                     <div>
@@ -232,13 +594,24 @@ export default function DocumentsPage() {
 
                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
                   <span className="text-[11px] text-slate-400">AY: {doc.academic_year}</span>
-                  <button
-                    onClick={() => handleDelete(doc.id)}
-                    className="p-1 text-slate-400 hover:text-red-600 rounded transition"
-                    title="Delete document"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {doc.processing_status === 'failed' && (
+                      <button
+                        onClick={() => handleRetryVaultDoc(doc.id)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-[11px] font-medium transition"
+                        title="Retry ingestion"
+                      >
+                        <RotateCcw className="h-3 w-3" /> Retry
+                      </button>
+                    )}
+                    <button
+                      onClick={() => handleDelete(doc.id)}
+                      className="p-1 text-slate-400 hover:text-red-600 rounded transition"
+                      title="Delete document"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -246,113 +619,351 @@ export default function DocumentsPage() {
         )}
       </div>
 
-      {/* Upload Modal */}
+      {/* Bulk Upload & Ingestion Modal */}
       {showUploadModal && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Upload className="h-4 w-4 text-indigo-600" />
-                Ingest Institutional Document
-              </h2>
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <Files className="h-4 w-4 text-indigo-600" />
+                  Bulk Document Upload & Vector Ingestion
+                </h2>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Select or drag-and-drop up to {MAX_BATCH_FILES} files (PDF, DOCX, XLSX, CSV, TXT).
+                </p>
+              </div>
               <button
                 onClick={() => setShowUploadModal(false)}
-                className="p-1 rounded text-slate-400 hover:text-slate-600"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/50 transition"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {uploadError && (
-              <div className="mb-4 p-3 rounded-xl bg-red-50 text-red-700 text-xs flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>{uploadError}</span>
-              </div>
-            )}
+            {/* Modal Body */}
+            <div className="p-6 overflow-y-auto space-y-5 flex-1">
+              {batchError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{batchError}</span>
+                </div>
+              )}
 
-            <form onSubmit={handleUploadSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Document Title
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={uploadTitle}
-                  onChange={(e) => setUploadTitle(e.target.value)}
-                  placeholder="e.g. Academic Regulations 2026"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+              {/* Default Batch Metadata */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Category</label>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Default Category
+                  </label>
                   <select
-                    value={uploadCategory}
-                    onChange={(e) => setUploadCategory(e.target.value)}
+                    value={defaultCategory}
+                    onChange={(e) => handleDefaultCategoryChange(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white"
                   >
-                    <option value="academic_regulations">Academic Regulations</option>
-                    <option value="placements">Placements & Internships</option>
-                    <option value="examination">Examination Guidelines</option>
-                    <option value="circulars">Department Circulars</option>
-                    <option value="general">Student Handbook / General</option>
+                    {CATEGORY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Academic Year</label>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Default Academic Year
+                  </label>
                   <input
                     type="text"
-                    value={uploadYear}
-                    onChange={(e) => setUploadYear(e.target.value)}
+                    value={defaultYear}
+                    onChange={(e) => handleDefaultYearChange(e.target.value)}
                     placeholder="2025-2026"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  File (PDF, DOCX, XLSX, CSV, TXT)
-                </label>
+              {/* Drag and Drop Zone */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  if (e.dataTransfer.files) {
+                    addFilesToQueue(e.dataTransfer.files);
+                  }
+                }}
+                onClick={() => fileInputRef.current?.click()}
+                className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition ${
+                  isDragging
+                    ? 'border-indigo-500 bg-indigo-50/70'
+                    : 'border-slate-300 bg-slate-50/40 hover:border-indigo-400 hover:bg-indigo-50/30'
+                }`}
+              >
                 <input
+                  ref={fileInputRef}
                   type="file"
-                  required
-                  accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.txt,.md"
-                  onChange={(e) => setUploadFile(e.target.files ? e.target.files[0] : null)}
-                  className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+                  multiple
+                  accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.txt"
+                  onChange={(e) => {
+                    if (e.target.files) {
+                      addFilesToQueue(e.target.files);
+                    }
+                    e.target.value = '';
+                  }}
+                  className="hidden"
                 />
+                <Upload className="h-8 w-8 text-indigo-500 mx-auto mb-2" />
+                <div className="text-xs font-semibold text-slate-800">
+                  Drag & drop documents here, or <span className="text-indigo-600 underline">browse files</span>
+                </div>
+                <div className="text-[11px] text-slate-500 mt-1">
+                  Supported: PDF, DOCX, XLSX, CSV, TXT • {queue.length} / {MAX_BATCH_FILES} files selected
+                </div>
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2">
+              {/* Overall Batch Progress Bar */}
+              {totalCount > 0 && (
+                <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-slate-800">
+                      Overall Batch Progress ({completedCount}/{totalCount} completed)
+                    </span>
+                    <span className="font-mono font-semibold text-indigo-600">
+                      {overallProgressPercent}%
+                    </span>
+                  </div>
+                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-indigo-600 transition-all duration-300"
+                      style={{ width: `${overallProgressPercent}%` }}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+                    <span>Pending: <strong className="text-slate-700">{pendingCount}</strong></span>
+                    <span>Uploading: <strong className="text-blue-600">{uploadingCount}</strong></span>
+                    <span>Processing: <strong className="text-indigo-600">{processingCount}</strong></span>
+                    <span>Completed: <strong className="text-emerald-600">{completedCount}</strong></span>
+                    <span>Failed: <strong className="text-red-600">{failedCount}</strong></span>
+                  </div>
+                </div>
+              )}
+
+              {/* Selected Documents List */}
+              {queue.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                      Queued Documents ({queue.length})
+                    </span>
+                    {!isBatchUploading && (
+                      <button
+                        type="button"
+                        onClick={() => setQueue([])}
+                        className="text-[11px] text-slate-500 hover:text-red-600 font-medium"
+                      >
+                        Clear Queue
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                    {queue.map((item) => (
+                      <div
+                        key={item.localId}
+                        className="p-3 rounded-xl border border-slate-200 bg-white space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                            <FileText className="h-4 w-4 text-indigo-500 shrink-0 mt-0.5" />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-xs font-semibold text-slate-900 truncate">
+                                  {item.title}
+                                </span>
+                                {getQueueStageBadge(item)}
+                              </div>
+                              <div className="text-[11px] text-slate-500 font-mono truncate mt-0.5">
+                                {item.file.name} • {formatFileSize(item.file.size)} •{' '}
+                                {CATEGORY_OPTIONS.find((c) => c.value === item.category)?.label ||
+                                  item.category}{' '}
+                                • AY {item.academicYear}
+                                {item.stage === 'completed' && item.chunkCount !== undefined
+                                  ? ` • ${item.pageCount || 1}p / ${item.chunkCount} chunks`
+                                  : ''}
+                              </div>
+                              {item.error && (
+                                <div className="text-[11px] text-red-600 mt-1">{item.error}</div>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Row Actions */}
+                          <div className="flex items-center gap-1 shrink-0">
+                            {item.stage === 'pending' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateQueueItem(item.localId, { isEditing: !item.isEditing })
+                                }
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition"
+                                title="Edit metadata"
+                              >
+                                {item.isEditing ? (
+                                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                ) : (
+                                  <Edit3 className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                            )}
+                            {item.stage === 'failed' &&
+                              isSupportedFile(item.file.name) &&
+                              !(item.error || '').toLowerCase().includes('duplicate') && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRetryQueueItem(item)}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-[11px] font-medium transition"
+                                >
+                                  <RotateCcw className="h-3 w-3" /> Retry
+                                </button>
+                              )}
+                            {(item.stage === 'pending' ||
+                              item.stage === 'failed' ||
+                              item.stage === 'completed') && (
+                              <button
+                                type="button"
+                                onClick={() => removeQueueItem(item.localId)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition"
+                                title="Remove from queue"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Individual Progress Bar */}
+                        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full transition-all duration-300 ${
+                              item.stage === 'failed'
+                                ? 'bg-red-500'
+                                : item.stage === 'completed'
+                                ? 'bg-emerald-500'
+                                : 'bg-indigo-500'
+                            }`}
+                            style={{ width: getStageProgressWidth(item.stage) }}
+                          />
+                        </div>
+
+                        {/* Inline Metadata Editor */}
+                        {item.isEditing && item.stage === 'pending' && (
+                          <div className="pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <input
+                              type="text"
+                              value={item.title}
+                              onChange={(e) =>
+                                updateQueueItem(item.localId, {
+                                  title: e.target.value,
+                                  customMeta: true,
+                                })
+                              }
+                              placeholder="Document Title"
+                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                            />
+                            <select
+                              value={item.category}
+                              onChange={(e) =>
+                                updateQueueItem(item.localId, {
+                                  category: e.target.value,
+                                  customMeta: true,
+                                })
+                              }
+                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white"
+                            >
+                              {CATEGORY_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="text"
+                              value={item.academicYear}
+                              onChange={(e) =>
+                                updateQueueItem(item.localId, {
+                                  academicYear: e.target.value,
+                                  customMeta: true,
+                                })
+                              }
+                              placeholder="2025-2026"
+                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11px] text-slate-500">
+                {processingCount > 0
+                  ? `Indexing ${processingCount} document(s) in background...`
+                  : completedCount > 0
+                  ? `${completedCount} document(s) indexed and searchable in RAG Chat.`
+                  : 'Ready to upload and index documents.'}
+              </div>
+
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setShowUploadModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100"
+                  className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-200/60 transition"
                 >
-                  Cancel
+                  Close
                 </button>
+
+                {retryableFailedCount > 0 && (
+                  <button
+                    type="button"
+                    disabled={isBatchUploading}
+                    onClick={handleRetryAllFailed}
+                    className="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-white hover:bg-amber-600 disabled:opacity-50 flex items-center gap-1.5 transition"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Retry Failed ({retryableFailedCount})
+                  </button>
+                )}
+
                 <button
-                  type="submit"
-                  disabled={isUploading}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 flex items-center gap-1.5"
+                  type="button"
+                  disabled={isBatchUploading || pendingCount === 0}
+                  onClick={handleUploadAll}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 flex items-center gap-1.5 transition shadow-sm"
                 >
-                  {isUploading ? (
+                  {isBatchUploading ? (
                     <>
-                      <div className="h-3 w-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      Parsing & Chunking...
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Uploading Batch...
                     </>
                   ) : (
                     <>
                       <Upload className="h-3.5 w-3.5" />
-                      Upload & Ingest
+                      Upload & Ingest All ({pendingCount})
                     </>
                   )}
                 </button>
               </div>
-            </form>
+            </div>
           </div>
         </div>
       )}

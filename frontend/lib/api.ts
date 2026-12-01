@@ -127,6 +127,58 @@ export const api = {
     return res.json();
   },
 
+  async bulkUploadDocuments(formData: FormData) {
+    const res = await fetch(`${API_BASE_URL}/documents/bulk-upload`, {
+      method: "POST",
+      headers: { ...getAuthHeader() },
+      body: formData,
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorResponse(res, "Failed to bulk upload documents"));
+    }
+    return res.json();
+  },
+
+  async getBulkDocumentStatus(documentIds: string[]) {
+    if (!documentIds.length) return [];
+    const res = await fetch(`${API_BASE_URL}/documents/bulk/status`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeader(),
+      },
+      body: JSON.stringify({ document_ids: documentIds }),
+    });
+    if (!res.ok) return [];
+    return res.json();
+  },
+
+  async retryDocument(documentId: string) {
+    const res = await fetch(`${API_BASE_URL}/documents/${documentId}/retry`, {
+      method: "POST",
+      headers: { ...getAuthHeader() },
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorResponse(res, "Failed to retry document ingestion"));
+    }
+    return res.json();
+  },
+
+  async bulkRetryDocuments(documentIds: string[]) {
+    const res = await fetch(`${API_BASE_URL}/documents/bulk/retry`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeader(),
+      },
+      body: JSON.stringify({ document_ids: documentIds }),
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorResponse(res, "Failed to retry failed documents"));
+    }
+    return res.json();
+  },
+
   async deleteDocument(documentId: string) {
     const res = await fetch(`${API_BASE_URL}/documents/${documentId}`, {
       method: "DELETE",
