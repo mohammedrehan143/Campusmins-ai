@@ -43,7 +43,11 @@ class Settings(BaseSettings):
         elif isinstance(v, (list, tuple)):
             origins = [str(i).strip().rstrip("/") for i in v if str(i).strip() and str(i).strip() != "*"]
 
-        return origins or DEFAULT_CORS_ORIGINS.copy()
+        merged: List[str] = []
+        for origin in [*DEFAULT_CORS_ORIGINS, *origins]:
+            if origin not in merged:
+                merged.append(origin)
+        return merged
 
     @field_validator("PORT", mode="before")
     @classmethod
