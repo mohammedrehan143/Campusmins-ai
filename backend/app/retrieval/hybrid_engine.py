@@ -1,12 +1,15 @@
+
 from typing import List, Optional
 from sqlalchemy.orm import Session
+
 from app.retrieval.vector_search import VectorSearchEngine
 from app.retrieval.keyword_search import KeywordSearchEngine
 from app.retrieval.fusion import RankFusion, FusedSearchResult
 from app.retrieval.reranker import CrossEncoderReranker
 
+
 class HybridRetrievalEngine:
-    """Production Hybrid RAG retrieval pipeline: Vector + Keyword + RRF + Reranker."""
+    """Hybrid RAG retrieval: Vector + Keyword + RRF + Reranker."""
 
     def __init__(self):
         self.vector_engine = VectorSearchEngine()
@@ -23,6 +26,7 @@ class HybridRetrievalEngine:
         academic_year: Optional[str] = None,
         use_reranker: bool = True
     ) -> List[FusedSearchResult]:
+
         # 1. Semantic Vector Search
         vector_candidates = self.vector_engine.search(
             db=db,
@@ -61,4 +65,23 @@ class HybridRetrievalEngine:
         else:
             final_results = fused_candidates[:top_k]
 
-        return final_results
+        # 5. Relevance Filtering
+        MIN_RERANK_SCORE = 0.65
+
+        for result in final_results:
+            print(
+                f"[RAG] {result.document_title} | "
+                f"Rerank Score: {result.rerank_score}"
+            )
+
+        filtered_results = [
+            result for result in final_results
+            if result.rerank_score >= MIN_RERANK_SCORE
+        ]
+
+        print(
+            f"[RAG] Retrieved: {len(final_results)} | "
+            f"After filtering: {len(filtered_results)}"
+        )
+
+        return filtered_results
