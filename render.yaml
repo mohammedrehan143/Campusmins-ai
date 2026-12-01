@@ -13,7 +13,7 @@ services:
       - key: PORT
         value: 8000
       - key: CORS_ORIGINS
-        value: "https://campusmind.vercel.app,http://localhost:3000"
+        value: "https://campusmindbmsit.vercel.app,https://campusmind.vercel.app,http://localhost:3000,http://127.0.0.1:3000"
       - key: JWT_SECRET
         sync: false
       - key: STORAGE_BUCKET_NAME

@@ -1,4 +1,24 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "https://campusmins-ai.onrender.com/api/v1";
+const DEFAULT_API_URL = "https://campusmins-ai.onrender.com/api/v1";
+
+function normalizeApiBaseUrl(rawUrl?: string): string {
+  const trimmed = (rawUrl || "").trim().replace(/\/+$/, "");
+  if (!trimmed) {
+    return DEFAULT_API_URL;
+  }
+  const deduped = trimmed.replace(/(\/api\/v1)+$/i, "/api/v1");
+  return /\/api\/v1$/i.test(deduped) ? deduped : `${deduped}/api/v1`;
+}
+
+export const API_BASE_URL = normalizeApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
+
+async function parseErrorResponse(res: Response, fallback: string): Promise<string> {
+  try {
+    const data = await res.json();
+    return data?.detail || data?.error || fallback;
+  } catch {
+    return `${fallback} (HTTP ${res.status})`;
+  }
+}
 
 function getAuthHeader(): Record<string, string> {
   if (typeof window !== "undefined") {
@@ -23,8 +43,7 @@ export const api = {
       body: JSON.stringify(credentials),
     });
     if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.detail || "Login failed");
+      throw new Error(await parseErrorResponse(res, "Login failed"));
     }
     const data = await res.json();
     if (typeof window !== "undefined") {
@@ -66,8 +85,7 @@ export const api = {
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.detail || "Registration failed");
+      throw new Error(await parseErrorResponse(res, "Registration failed"));
     }
     const data = await res.json();
     if (typeof window !== "undefined") {
@@ -104,8 +122,7 @@ export const api = {
       body: formData,
     });
     if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.detail || "Failed to upload document");
+      throw new Error(await parseErrorResponse(res, "Failed to upload document"));
     }
     return res.json();
   },
@@ -133,8 +150,7 @@ export const api = {
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.detail || "Failed to send message");
+      throw new Error(await parseErrorResponse(res, "Failed to send message"));
     }
     return res.json();
   },
@@ -185,8 +201,7 @@ export const api = {
       body: JSON.stringify({ document_id_a: docAId, document_id_b: docBId }),
     });
     if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.detail || "Comparison failed");
+      throw new Error(await parseErrorResponse(res, "Comparison failed"));
     }
     return res.json();
   },

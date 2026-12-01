@@ -1,13 +1,15 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.logging import setup_logging, logger
 from app.core.errors import CampusMindException
 from app.core.rate_limit import RateLimitMiddleware
-from app.database.session import init_db
+from app.database.session import init_db, get_db
 from app.api.v1.router import api_router
+from app.api.v1.endpoints.health import health_check
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -32,15 +34,15 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS Middleware
+# Register rate limiter first so CORSMiddleware wraps it as the outermost middleware
+app.add_middleware(RateLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+    allow_headers=["Content-Type", "Authorization", "Accept", "Origin", "X-Requested-With"],
 )
-app.add_middleware(RateLimitMiddleware)
 
 # Custom exception handler
 @app.exception_handler(CampusMindException)
@@ -60,6 +62,10 @@ async def generic_exception_handler(request: Request, exc: Exception):
 
 # Mount API Routers
 app.include_router(api_router, prefix=settings.API_V1_STR)
+
+@app.get("/health", tags=["System"])
+def root_health_check(db: Session = Depends(get_db)):
+    return health_check(db)
 
 @app.get("/")
 def root():

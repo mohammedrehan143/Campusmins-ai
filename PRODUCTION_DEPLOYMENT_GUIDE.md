@@ -89,7 +89,7 @@ Add the following environment variables in the Render Dashboard:
 | `ENVIRONMENT` | Runtime environment | `production` |
 | `PORT` | Auto-provided by Render | `8000` |
 | `HOST` | Bind address | `0.0.0.0` |
-| `CORS_ORIGINS` | Permitted frontend origins | `https://campusmind.vercel.app,http://localhost:3000` |
+| `CORS_ORIGINS` | Permitted frontend origins | `https://campusmindbmsit.vercel.app,https://campusmind.vercel.app,http://localhost:3000` |
 | `JWT_SECRET` | Cryptographic secret for access tokens | *(Generate a 64-char random hex key)* |
 | `ALGORITHM` | Token signature algorithm | `HS256` |
 | `DATABASE_URL` | Supabase PostgreSQL pooled connection URI | `postgresql://postgres:[PASSWORD]@db.[PROJECT-REF].supabase.co:5432/postgres` |

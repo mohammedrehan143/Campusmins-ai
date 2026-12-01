@@ -4,6 +4,15 @@ from typing import List, Optional, Union, Any
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field, field_validator
 
+DEFAULT_CORS_ORIGINS = [
+    "https://campusmindbmsit.vercel.app",
+    "https://campusmind.vercel.app",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+
 class Settings(BaseSettings):
     PROJECT_NAME: str = "CampusMind AI"
     VERSION: str = "1.0.0"
@@ -13,25 +22,28 @@ class Settings(BaseSettings):
     # Server configuration
     HOST: str = "0.0.0.0"
     PORT: int = 8000
-    CORS_ORIGINS: Any = [
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "https://campusmind.vercel.app"
-    ]
+    CORS_ORIGINS: Any = DEFAULT_CORS_ORIGINS.copy()
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def assemble_cors_origins(cls, v: Union[str, List[str]]) -> List[str]:
+        origins: List[str] = []
         if isinstance(v, str):
+            raw_list = None
             if v.startswith("[") and v.endswith("]"):
                 try:
-                    return json.loads(v)
+                    parsed = json.loads(v)
+                    if isinstance(parsed, list):
+                        raw_list = [str(item) for item in parsed]
                 except Exception:
-                    pass
-            return [i.strip() for i in v.split(",") if i.strip()]
+                    raw_list = None
+            if raw_list is None:
+                raw_list = v.split(",")
+            origins = [i.strip().rstrip("/") for i in raw_list if i.strip() and i.strip() != "*"]
         elif isinstance(v, (list, tuple)):
-            return list(v)
-        return ["http://localhost:3000", "https://campusmind.vercel.app"]
+            origins = [str(i).strip().rstrip("/") for i in v if str(i).strip() and str(i).strip() != "*"]
+
+        return origins or DEFAULT_CORS_ORIGINS.copy()
 
     @field_validator("PORT", mode="before")
     @classmethod
