@@ -328,36 +328,28 @@ def test_groq_llm_provider_fallback(monkeypatch):
     from app.agents.reasoning import ReasoningAgent
     from app.core.config import settings
 
-    class DummyResponse:
-        status_code = 200
-        def json(self):
-            return {"choices": [{"message": {"content": "Annual income is Rs. 84,000 per Income Certificate (Page 1)."}}]}
-
-    class DummyClient:
-        def __init__(self, *args, **kwargs):
-            pass
-        def __enter__(self):
-            return self
-        def __exit__(self, *args):
-            return False
-        def post(self, url, headers=None, json=None):
-            assert "api.groq.com" in url
-            return DummyResponse()
-
     monkeypatch.setattr(settings, "AI_PROVIDER", "groq")
     monkeypatch.setattr(settings, "GROQ_API_KEY", "gsk_test_dummy")
-    monkeypatch.setattr("app.agents.reasoning.httpx.Client", DummyClient)
+    monkeypatch.setattr(
+        "app.agents.reasoning.GroqAnswerClient.generate",
+        lambda messages: "Annual income is Rs. 84,000 per Income Certificate (Page 1). [E1]",
+    )
 
     out = ReasoningAgent.execute({
         "query": "What is the income mentioned in this document?",
         "evidences": [{
+            "document_id": "doc-income-1",
             "document_title": "Income Certificate",
             "page_number": 1,
             "section_title": "General",
             "academic_year": "2025-2026",
             "content": "Annual Income: Rs. 84,000",
+            "chunk_id": "chunk-income-1",
+            "score": 0.8,
+            "document_version": "1.0",
         }],
         "reasoning_steps": [],
     })
     assert "84,000" in out["reasoning_summary"]
+    assert out["context_evidences"][0]["evidence_ref"] == "E1"
     assert any("groq:" in s for s in out["reasoning_steps"])

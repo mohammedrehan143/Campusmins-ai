@@ -860,35 +860,19 @@ npm run dev
 Create local environment files from `.env.example`. Never commit real credentials.
 
 ```dotenv
-# Application
-APP_ENV=development
-API_HOST=0.0.0.0
-API_PORT=8000
-
-# Database
-DATABASE_URL=
-SUPABASE_URL=
-SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=
-
-# Model provider
-LLM_PROVIDER=
-LLM_API_KEY=
-LLM_MODEL=
-
-# Embeddings
-EMBEDDING_PROVIDER=
-EMBEDDING_API_KEY=
-EMBEDDING_MODEL=
-
-# Storage
-DOCUMENT_STORAGE_BUCKET=
-
-# Optional observability
-LOG_LEVEL=INFO
+ENVIRONMENT=development
+DATABASE_URL=postgresql://...
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_ANON_KEY=...
+SUPABASE_SERVICE_ROLE_KEY=...
+JWT_SECRET=...
+GEMINI_API_KEY=...
+EMBEDDING_MODEL=models/gemini-embedding-001
+GROQ_API_KEY=...
+GROQ_MODEL=llama-3.3-70b-versatile
 ```
 
-Only configure the credentials required by the selected implementation. Service-role keys and provider secrets must remain server-side and must never be exposed to the browser.
+Answer generation uses Groq; Gemini remains the embedding provider. Keep database, service-role, JWT, and model credentials in the backend environment. Never expose them through `NEXT_PUBLIC_*` variables. See [RAG operations and evaluation](RAG_OPERATIONS.md) for setup, deployment variables, and measured evaluation instructions.
 
 ---
 

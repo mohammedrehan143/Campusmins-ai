@@ -1,69 +1,144 @@
+import re
 from typing import Dict, Any, List
 from sqlalchemy.orm import Session
+
 from app.agents.state import AgentState, RetrievedEvidence
+from app.core.logging import logger, redact_sensitive_text
 from app.retrieval.hybrid_engine import HybridRetrievalEngine
 
+
 class RetrievalWorkerAgent:
-    """Agent 3: Executes hybrid retrieval across sub-queries and aggregates evidence."""
+    """Runs hybrid retrieval for each planned query and merges evidence by chunk."""
 
     def __init__(self, db: Session):
         self.db = db
         self.engine = HybridRetrievalEngine()
 
+    QUERY_STOPWORDS = {
+        "what", "when", "where", "who", "whom", "whose", "which", "why", "how", "is", "are",
+        "was", "were", "be", "been", "being", "the", "for", "a", "an", "on", "in", "at",
+        "to", "of", "and", "or", "can", "could", "should", "would", "does", "do", "did",
+        "have", "has", "had", "this", "that", "these", "those", "from", "with", "about",
+        "mentioned", "document", "documents", "student", "students", "requirement", "requirements",
+        "explain", "relationship", "connected", "relate", "using", "available", "might", "may",
+        "please", "exact", "important", "factors", "influence",
+    }
+    TERM_SYNONYMS = {
+        "tuition": {"fee", "fees", "cost", "charge", "charges"},
+        "fee": {"tuition", "fees", "cost", "charge", "charges"},
+        "hostel": {"accommodation", "dormitory", "housing"},
+        "accommodation": {"hostel", "housing", "dormitory"},
+        "bonafide": {"certificate", "certification"},
+        "certificate": {"bonafide", "certification"},
+        "library": {"books", "borrow", "lending"},
+        "borrow": {"library", "books", "lending"},
+        "portal": {"erp", "login", "website"},
+        "deadline": {"due", "date", "period", "application"},
+        "attendance": {"presence", "attend"},
+        "milestones": {"milestone", "timeline", "semester", "date"},
+    }
+
+    @classmethod
+    def _query_terms(cls, query: str) -> set:
+        terms = {
+            term.casefold() for term in re.findall(r"[\w]+(?:[.%/-][\w]+)*", query)
+            if term.casefold() not in cls.QUERY_STOPWORDS and len(term) > 1
+        }
+        expanded = set(terms)
+        for term in terms:
+            expanded.update(cls.TERM_SYNONYMS.get(term, set()))
+        return expanded
+
+    @classmethod
+    def _is_relevant_candidate(cls, query: str, evidence: Dict[str, Any]) -> bool:
+        source = " ".join(str(evidence.get(key) or "") for key in (
+            "document_title", "section_title", "content"
+        )).casefold()
+        query_terms = cls._query_terms(query)
+        if query_terms and query_terms.intersection(re.findall(r"[\w]+(?:[.%/-][\w]+)*", source)):
+            return True
+        if evidence.get("keyword_rank", 999) < 999:
+            return True
+        # Keep several top semantic ranks as a paraphrase bridge; answer verification
+        # still has to establish that the evidence addresses the question.
+        return int(evidence.get("vector_rank", 999)) <= 3
+
     def execute(self, state: AgentState) -> Dict[str, Any]:
         all_evidences: Dict[str, RetrievedEvidence] = {}
-        sub_queries = state.get("sub_queries", [{"sub_query": state["query"], "target_category": None}])
+        sub_queries = state.get("sub_queries") or [{
+            "sub_query": state["query"],
+            "target_category": state.get("document_category"),
+        }]
 
-        for sq in sub_queries:
-            target_cat = sq.get("target_category") or state.get("document_category")
+        for query_index, sub_query in enumerate(sub_queries, start=1):
+            query_text = sub_query["sub_query"]
+            category = sub_query.get("target_category") or state.get("document_category")
+            logger.info(
+                "[RETRIEVAL] subquery_index=%s query=%r category_filter=%s",
+                query_index,
+                redact_sensitive_text(query_text)[:500],
+                category or "none",
+            )
             results = self.engine.retrieve(
                 db=self.db,
-                query=sq["sub_query"],
+                query=query_text,
                 top_k=6,
                 department_id=state.get("department_id"),
-                document_category=target_cat,
+                document_category=category,
                 academic_year=state.get("academic_year"),
-                use_reranker=True
+                use_reranker=True,
             )
-            # If category-filtered search missed relevant documents uploaded under another category, broaden search
-            if target_cat and len(results) < 2 and not state.get("document_category"):
-                broad_results = self.engine.retrieve(
-                    db=self.db,
-                    query=sq["sub_query"],
-                    top_k=6,
-                    department_id=state.get("department_id"),
-                    document_category=None,
-                    academic_year=state.get("academic_year"),
-                    use_reranker=True
-                )
-                seen_ids = {r.chunk_id for r in results}
-                for br in broad_results:
-                    if br.chunk_id not in seen_ids:
-                        results.append(br)
-                        seen_ids.add(br.chunk_id)
 
-            for r in results:
-                if r.chunk_id not in all_evidences:
-                    all_evidences[r.chunk_id] = {
-                        "chunk_id": r.chunk_id,
-                        "document_id": r.document_id,
-                        "content": r.content,
-                        "page_number": r.page_number,
-                        "section_title": r.section_title,
-                        "document_title": r.document_title,
-                        "document_version": r.document_version,
-                        "document_category": r.document_category,
-                        "academic_year": r.academic_year,
-                        "score": r.rerank_score
+            for result in results:
+                existing = all_evidences.get(result.chunk_id)
+                if existing is None:
+                    all_evidences[result.chunk_id] = {
+                        "chunk_id": result.chunk_id,
+                        "document_id": result.document_id,
+                        "content": result.content,
+                        "page_number": result.page_number,
+                        "section_title": result.section_title,
+                        "document_title": result.document_title,
+                        "document_version": result.document_version,
+                        "document_category": result.document_category,
+                        "academic_year": result.academic_year,
+                        "score": result.rerank_score,
+                        "query_hits": 1,
+                        "vector_rank": result.vector_rank,
+                        "vector_score": result.vector_score,
+                        "keyword_rank": result.keyword_rank,
+                        "keyword_score": result.keyword_score,
+                        "rrf_score": result.rrf_score,
                     }
                 else:
-                    # Keep maximum score if retrieved multiple times
-                    all_evidences[r.chunk_id]["score"] = max(all_evidences[r.chunk_id]["score"], r.rerank_score)
+                    existing["score"] = max(existing["score"], result.rerank_score)
+                    existing["query_hits"] += 1
+                    existing["vector_rank"] = min(existing["vector_rank"], result.vector_rank)
+                    existing["keyword_rank"] = min(existing["keyword_rank"], result.keyword_rank)
+                    existing["vector_score"] = max(existing["vector_score"], result.vector_score)
+                    existing["keyword_score"] = max(existing["keyword_score"], result.keyword_score)
+                    existing["rrf_score"] = max(existing["rrf_score"], result.rrf_score)
 
-        evidence_list = sorted(all_evidences.values(), key=lambda x: x["score"], reverse=True)
-        step = f"Retrieved {len(evidence_list)} evidence chunks across {len(set(e['document_id'] for e in evidence_list))} documents"
-
+        original_query = state["query"]
+        relevant_evidence = [
+            evidence for evidence in all_evidences.values()
+            if self._is_relevant_candidate(original_query, evidence)
+        ]
+        evidence_list = sorted(
+            relevant_evidence,
+            key=lambda evidence: (-evidence["query_hits"], -evidence["score"], evidence["chunk_id"]),
+        )
+        document_ids = sorted({evidence["document_id"] for evidence in evidence_list})
+        logger.info(
+            "[RETRIEVAL] final_chunks=%s candidate_chunks=%s removed_irrelevant_chunk_ids=%s document_ids=%s chunk_ids=%s",
+            len(evidence_list),
+            len(all_evidences),
+            sorted(set(all_evidences) - {e["chunk_id"] for e in evidence_list}),
+            document_ids,
+            [evidence["chunk_id"] for evidence in evidence_list],
+        )
+        step = f"Retrieved {len(evidence_list)} unique evidence chunks from {len(document_ids)} documents"
         return {
             "evidences": evidence_list,
-            "reasoning_steps": state.get("reasoning_steps", []) + [step]
+            "reasoning_steps": state.get("reasoning_steps", []) + [step],
         }

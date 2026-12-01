@@ -5,7 +5,15 @@ from app.core.logging import logger
 from app.retrieval.fusion import FusedSearchResult
 
 class CrossEncoderReranker:
-    """Reranker layer that calculates relevance scores between user query and candidate chunks."""
+    """Lightweight lexical reranker; scores are ranking signals, not probabilities."""
+
+    STOPWORDS = {
+        "what", "when", "where", "who", "why", "how", "is", "are", "was", "were",
+        "the", "for", "a", "an", "on", "in", "at", "to", "of", "and", "or",
+        "can", "could", "should", "would", "does", "do", "did", "have", "has",
+        "this", "that", "these", "those", "from", "with", "about", "mentioned",
+        "exact", "please", "student", "students",
+    }
 
     def __init__(self):
         self.provider = settings.RERANKER_PROVIDER
@@ -15,27 +23,35 @@ class CrossEncoderReranker:
             return []
 
         # Calculate cross-relevance scores
-        query_words = set(re.findall(r"\b\w+\b", query.lower()))
+        query_words = {
+            token for token in re.findall(r"[\w]+(?:[.%/-][\w]+)*", query.lower())
+            if token not in self.STOPWORDS and len(token) > 1
+        }
         
         for cand in candidates:
-            content_words = set(re.findall(r"\b\w+\b", cand.content.lower()))
-            section_words = set(re.findall(r"\b\w+\b", cand.section_title.lower()))
+            content_words = set(re.findall(r"[\w]+(?:[.%/-][\w]+)*", cand.content.lower()))
+            section_words = set(re.findall(r"[\w]+(?:[.%/-][\w]+)*", (cand.section_title or "").lower()))
             
             # Intersection ratio
             intersection = query_words.intersection(content_words)
             section_intersection = query_words.intersection(section_words)
             
-            jaccard = len(intersection) / max(len(query_words), 1)
-            section_boost = len(section_intersection) * 0.15
+            query_coverage = len(intersection) / max(len(query_words), 1)
+            section_coverage = len(section_intersection) / max(len(query_words), 1)
             
-            # Combine RRF rank bonus and cross-attention score
-            score = (cand.rrf_score * 10.0) + (jaccard * 0.6) + section_boost
+            # Keep score components for ordering only; no relevance threshold is applied.
+            score = (cand.rrf_score * 20.0) + (query_coverage * 0.65) + (section_coverage * 0.2)
+            if query.strip().casefold() in cand.content.casefold():
+                score += 0.25
             
-            # Additional heuristic: check for numbers/percentages present in query and chunk (e.g., 75%, 8.0 CGPA)
-            query_numbers = re.findall(r"\b\d+(?:\.\d+)?%?\b", query)
+            # Exact amounts, dates, percentages, and clause numbers are strong lexical evidence.
+            query_numbers = re.findall(r"(?<!\w)\d[\d,]*(?:\.\d+)?\s*(?:%|percent)?", query, re.IGNORECASE)
+            normalized_content = re.sub(r"(?<=\d),(?=\d)", "", cand.content.casefold())
+            normalized_content = re.sub(r"\s+", " ", normalized_content)
             for num in query_numbers:
-                if num in cand.content:
-                    score += 0.25
+                normalized_num = re.sub(r"(?<=\d),(?=\d)", "", num.casefold()).strip()
+                if normalized_num and normalized_num in normalized_content:
+                    score += 0.3
 
             cand.rerank_score = round(score, 4)
 

@@ -1,0 +1,1457 @@
+{
+  "dataset": "rag_accuracy_30.json",
+  "generated_at": "2026-12-01T17:58:01.260569+00:00",
+  "generation_provider": "groq",
+  "generation_model": "llama-3.3-70b-versatile",
+  "embedding_provider": "gemini",
+  "embedding_model": "models/gemini-embedding-001",
+  "metrics": {
+    "question_count": 30,
+    "retrieval_k": 5,
+    "retrieval_recall_at_k": 0.925,
+    "mrr": 0.7208,
+    "relevant_chunk_retrieval_rate": 0.95,
+    "answer_correctness": 1.0,
+    "citation_accuracy_precision": 0.572,
+    "citation_completeness": 0.9,
+    "unsupported_claim_rate": 0.0,
+    "abstention_accuracy": 1.0,
+    "mean_latency_ms": 25.53
+  },
+  "results": [
+    {
+      "id": "RAG01",
+      "question": "What is the minimum attendance percentage required?",
+      "answer": "- GENERAL ACADEMIC RULES **Student Handbook 2024**, p. 1\n- 1.1 Minimum Attendance: All students are required to maintain a minimum attendance of 70% to be eligible to appear for the end-semester examinations. **Student Handbook 2024**, p. 1\n- 1.2 Medical exemption: Students can apply for medical condonation between 60% and 69% attendance with medical officer certification. **Student Handbook 2024**, p. 1\n- 1.3 Graduation Criteria: Students must secure a minimum cumulative CGPA of 4.5 for the award of the B.Tech degree. **Student Handbook 2024**, p. 1\n- ATTENDANCE REQUIREMENTS & DETENTION **Student Handbook 2024**, p. 1\n- 2.1 Aggregate Attendance: Every student must maintain a minimum mandatory aggregate attendance of 75% across all registered theory and practical courses in a semester to be eligible to appear for the Semester End Examinations (SEE). **Academic Regulations 2026**, p. 1\n- 2.2 Medical Condonation: Condonation of attendance shortage between 65% and 74% may be granted by the Dean of Academic Affairs on valid medical grounds, provided hospital admission records and medical certificates are submitted within 7 days of returning to campus. **Academic Regulations 2026**, p. 1\n- 2.3 Statutory Detention: A student whose attendance falls below 65% under any circumstances shall not be eligible for condonation and shall be detained for that semester. **Academic Regulations 2026**, p. 1\n- 1.1 All final year (7th & 8th semester) students seeking on-campus employment must register with the TAP Portal by July 31. **Placement Policy 2026**, p. 1\n- 1.2 Attendance Prerequisite: To be eligible for any placement drive, students must have maintained good academic standing with a minimum aggregate attendance of 75% in the preceding academic year as recorded in ERP. **Placement Policy 2026**, p. 1\n- 4.2 Minimum passing criterion for theory courses is Grade P (40% in SEE and 40% aggregate). **Academic Regulations 2026**, p. 1\n- 4.3 Graduation Requirements: A candidate must accumulate a minimum of 160 credits with a Cumulative Grade Point Average (CGPA) of at least 5.0 to be eligible for the award of the B.Tech Degree. **Academic Regulations 2026**, p. 1\n- 1.2 Hall tickets are withheld automatically if: **Examination Guidelines 2026**, p. 1\n- Aggregate semester attendance is below 75% without authorized condonation. - Outstanding fee dues exist in the accounts section. - Disciplinary suspension has been ordered by the proctorial board. **Examination Guidelines 2026**, p. 1\n\n**Important note:** A potential policy conflict was detected:\n- Historical policy discrepancy: 'Student Handbook 2024' (2023-2024) lists a 70% minimum attendance, while 'Placement Policy 2026' (2025-2026) lists 75%. The retrieved documents do not state whether the older rule has been formally superseded.\nPlease consult the academic administration for an authoritative determination.",
+      "answer_status": "conflicting",
+      "expected_abstention": false,
+      "abstained": false,
+      "answer_correct": true,
+      "required_facts": [
+        "75%",
+        "aggregate attendance"
+      ],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26",
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "881bac17-43f7-4543-abad-2271a8824064",
+        "a8fa41b9-cbc7-4f36-948c-9fcaf4605aba",
+        "54aaff33-5f5c-4dfc-87c6-f4a8304c6450"
+      ],
+      "expected_documents": [
+        "Academic Regulations 2026"
+      ],
+      "expected_document_ranks": [
+        2
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 0.5,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "a7da4df2-eeb4-46da-91f4-3fb75da86284",
+          "document_title": "Student Handbook 2024",
+          "page": 1
+        },
+        {
+          "document_id": "a20fc8fc-c6c5-4502-9ba2-00b3639313f3",
+          "document_title": "Academic Regulations 2026",
+          "page": 1
+        },
+        {
+          "document_id": "0b1aaab1-b4fe-41ff-948f-0346a58b45f6",
+          "document_title": "Placement Policy 2026",
+          "page": 1
+        },
+        {
+          "document_id": "cad33027-8454-4e88-9fe0-990cbf8cbced",
+          "document_title": "Examination Guidelines 2026",
+          "page": 1
+        }
+      ],
+      "citation_precision": 0.25,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 14,
+      "unsupported_claim_count": 0,
+      "latency_ms": 33.9
+    },
+    {
+      "id": "RAG02",
+      "question": "How is attendance percentage calculated?",
+      "answer": "The retrieved attendance policy states the required percentage but does not specify a calculation formula.\n\nSources:\n- **Academic Regulations 2026** (page 1, SECTION 2. ATTENDANCE REQUIREMENTS & DETENTION)\n- **Student Handbook 2024** (page 1, SECTION 1. GENERAL ACADEMIC RULES)",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "a8fa41b9-cbc7-4f36-948c-9fcaf4605aba",
+        "f9e29133-b9a4-4da9-92ea-a771ae64ec31",
+        "814d07d8-04f4-4e49-ae5a-72aa9ef30894"
+      ],
+      "expected_documents": [],
+      "expected_document_ranks": [],
+      "recall_at_k": null,
+      "mrr": null,
+      "relevant_chunk_found": null,
+      "citations": [
+        {
+          "document_id": "a20fc8fc-c6c5-4502-9ba2-00b3639313f3",
+          "document_title": "Academic Regulations 2026",
+          "page": 1
+        },
+        {
+          "document_id": "a7da4df2-eeb4-46da-91f4-3fb75da86284",
+          "document_title": "Student Handbook 2024",
+          "page": 1
+        }
+      ],
+      "citation_precision": 0.0,
+      "citation_completeness": null,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 12.7
+    },
+    {
+      "id": "RAG03",
+      "question": "What is the tuition fee mentioned in the document?",
+      "answer": "The retrieved evidence does not specify a tuition fee; references to other fees do not establish tuition charges.\n\nSources:\n- **Examination Guidelines 2026** (page 1, 2.2 Re-evaluation fee is Rs. 750 per subject (non-refundable).)",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026"
+      ],
+      "retrieved_chunk_ids": [
+        "f9e29133-b9a4-4da9-92ea-a771ae64ec31",
+        "a8fa41b9-cbc7-4f36-948c-9fcaf4605aba",
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "22db8a40-3133-447f-96d2-4f8cf50d5729",
+        "86718617-c689-479a-9da6-e1a53d5b7d62"
+      ],
+      "expected_documents": [],
+      "expected_document_ranks": [],
+      "recall_at_k": null,
+      "mrr": null,
+      "relevant_chunk_found": null,
+      "citations": [
+        {
+          "document_id": "cad33027-8454-4e88-9fe0-990cbf8cbced",
+          "document_title": "Examination Guidelines 2026",
+          "page": 1
+        }
+      ],
+      "citation_precision": 0.0,
+      "citation_completeness": null,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 11.6
+    },
+    {
+      "id": "RAG04",
+      "question": "What are the eligibility requirements for campus placements?",
+      "answer": "- 1.1 Hall tickets are generated digitally on the student portal five (5) days prior to the commencement of end-semester examinations. **Examination Guidelines 2026**, p. 1\n- 1.3 Backlog Eligibility: **Placement Policy 2026**, p. 1\n- Tier 1 (Dream Companies >= 10 LPA): Zero (0) active backlogs at the time of recruitment drive application. - Tier 2 (Core & IT Services < 10 LPA): At most one (1) active backlog allowed at the time of online assessment. - Students with two (2) or more active backlogs are debarred from all on-campus placement drives until the supplementary examination results clear the standing backlogs. **Placement Policy 2026**, p. 1\n- 1.1 All final year (7th & 8th semester) students seeking on-campus employment must register with the TAP Portal by July 31. **Placement Policy 2026**, p. 1\n- 1.2 Attendance Prerequisite: To be eligible for any placement drive, students must have maintained good academic standing with a minimum aggregate attendance of 75% in the preceding academic year as recorded in ERP. **Placement Policy 2026**, p. 1\n- CENTRAL TRAINING & PLACEMENT CELL (TAP) **Placement Policy 2026**, p. 1\n- Applicable for Academic Year 2025-2026 | Version 2.1 **Placement Policy 2026**, p. 1",
+      "answer_status": "grounded",
+      "expected_abstention": false,
+      "abstained": false,
+      "answer_correct": true,
+      "required_facts": [
+        "75%",
+        "backlog",
+        "placement"
+      ],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "b8794527-93f3-42e4-bf57-3706afb2ec22",
+        "d9d4841c-9bc6-4097-9e2d-c6a2a0e436d8",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "82fef419-0374-4133-957c-db618afd46d8",
+        "0aa97ad1-3069-4532-b5ca-9b10b773936c"
+      ],
+      "expected_documents": [
+        "Placement Policy 2026"
+      ],
+      "expected_document_ranks": [
+        3
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 0.3333333333333333,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "cad33027-8454-4e88-9fe0-990cbf8cbced",
+          "document_title": "Examination Guidelines 2026",
+          "page": 1
+        },
+        {
+          "document_id": "0b1aaab1-b4fe-41ff-948f-0346a58b45f6",
+          "document_title": "Placement Policy 2026",
+          "page": 1
+        }
+      ],
+      "citation_precision": 0.5,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 7,
+      "unsupported_claim_count": 0,
+      "latency_ms": 16.2
+    },
+    {
+      "id": "RAG05",
+      "question": "How can a student apply for a bonafide certificate?",
+      "answer": "The retrieved evidence does not specify the process for obtaining a bonafide certificate.",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26",
+        "b6753fa0-48be-46de-962d-9910bf28db62",
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "54aaff33-5f5c-4dfc-87c6-f4a8304c6450",
+        "bda1f5e0-2931-4c45-bd27-602183ac1b4c",
+        "a62cbe7e-0b55-49a7-af93-cc7010c70064"
+      ],
+      "expected_documents": [],
+      "expected_document_ranks": [],
+      "recall_at_k": null,
+      "mrr": null,
+      "relevant_chunk_found": null,
+      "citations": [],
+      "citation_precision": null,
+      "citation_completeness": null,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 11.9
+    },
+    {
+      "id": "RAG06",
+      "question": "How many books can a student borrow from the library?",
+      "answer": "The retrieved evidence does not specify how many books a student may borrow from the library.",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26",
+        "a62cbe7e-0b55-49a7-af93-cc7010c70064",
+        "bda1f5e0-2931-4c45-bd27-602183ac1b4c",
+        "0aa97ad1-3069-4532-b5ca-9b10b773936c"
+      ],
+      "expected_documents": [],
+      "expected_document_ranks": [],
+      "recall_at_k": null,
+      "mrr": null,
+      "relevant_chunk_found": null,
+      "citations": [],
+      "citation_precision": null,
+      "citation_completeness": null,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 11.7
+    },
+    {
+      "id": "RAG07",
+      "question": "What is the hostel application procedure?",
+      "answer": "The retrieved hostel material covers resident rules but does not specify an application procedure or required documents.\n\nSources:\n- **Student Handbook 2024** (page 1, 2.2 Sunday mess facility is open to outside guests on payment of standard cafeteria token charges.)",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "814d07d8-04f4-4e49-ae5a-72aa9ef30894",
+        "d9d4841c-9bc6-4097-9e2d-c6a2a0e436d8",
+        "f9e29133-b9a4-4da9-92ea-a771ae64ec31",
+        "22db8a40-3133-447f-96d2-4f8cf50d5729"
+      ],
+      "expected_documents": [
+        "Student Handbook 2024"
+      ],
+      "expected_document_ranks": [
+        1
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 1.0,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "a7da4df2-eeb4-46da-91f4-3fb75da86284",
+          "document_title": "Student Handbook 2024",
+          "page": 1
+        }
+      ],
+      "citation_precision": 1.0,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 12.9
+    },
+    {
+      "id": "RAG08",
+      "question": "How can students access the student portal?",
+      "answer": "The retrieved documents mention the student portal but do not explain how students sign in or recover access.\n\nSources:\n- **Placement Policy 2026** (page 1, SECTION 1. REGISTRATION & ELIGIBILITY)\n- **Examination Guidelines 2026** (page 1, SECTION 1. HALL TICKETS & ELIGIBILITY VERIFICATION)",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "b8794527-93f3-42e4-bf57-3706afb2ec22",
+        "b6753fa0-48be-46de-962d-9910bf28db62",
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26",
+        "a62cbe7e-0b55-49a7-af93-cc7010c70064",
+        "bda1f5e0-2931-4c45-bd27-602183ac1b4c"
+      ],
+      "expected_documents": [
+        "Examination Guidelines 2026"
+      ],
+      "expected_document_ranks": [
+        2
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 0.5,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "0b1aaab1-b4fe-41ff-948f-0346a58b45f6",
+          "document_title": "Placement Policy 2026",
+          "page": 1
+        },
+        {
+          "document_id": "cad33027-8454-4e88-9fe0-990cbf8cbced",
+          "document_title": "Examination Guidelines 2026",
+          "page": 1
+        }
+      ],
+      "citation_precision": 0.5,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 11.7
+    },
+    {
+      "id": "RAG09",
+      "question": "What are the important semester milestones?",
+      "answer": "- 2.1 Aggregate Attendance: Every student must maintain a minimum mandatory aggregate attendance of 75% across all registered theory and practical courses in a semester to be eligible to appear for the Semester End Examinations (SEE). **Academic Regulations 2026**, p. 1\n- 2.3 Statutory Detention: A student whose attendance falls below 65% under any circumstances shall not be eligible for condonation and shall be detained for that semester. **Academic Regulations 2026**, p. 1\n- The detained candidate must re-register for the entire semester during the subsequent academic cycle. **Academic Regulations 2026**, p. 1\n- 1.2 Hall tickets are withheld automatically if: **Examination Guidelines 2026**, p. 1\n- Aggregate semester attendance is below 75% without authorized condonation. - Outstanding fee dues exist in the accounts section. - Disciplinary suspension has been ordered by the proctorial board. **Examination Guidelines 2026**, p. 1\n- 3.1 Total marks for every theory course shall be 100, comprising 40% Continuous Internal Evaluation (CIE) and 60% Semester End Examination (SEE). **Academic Regulations 2026**, p. 1\n- 3.2 CIE shall consist of two mid-term assessments (20 marks each, averaged), classroom quizzes (10 marks), and experiential assignments/case studies (10 marks). **Academic Regulations 2026**, p. 1\n- 3.3 Minimum CIE Threshold: A student must secure a minimum of 40% (16 out of 40 marks) in CIE to be declared eligible to sit for the Semester End Examination. **Academic Regulations 2026**, p. 1\n- 2.1 Fast-Track 8th Semester Internship: Students who secure pre-placement offers (PPO) or 6-month industry internships may be granted fast-track leave in the 8th semester, provided they have zero backlogs and CGPA >= 7.5. **Placement Policy 2026**, p. 1\n- 2.2 Mandatory Summer Internship: Every undergraduate student must complete a 6-week summer internship carrying 2 academic credits between the 6th and 7th semesters. **Placement Policy 2026**, p. 1\n- 1.1 All final year (7th & 8th semester) students seeking on-campus employment must register with the TAP Portal by July 31. **Placement Policy 2026**, p. 1\n- 1.2 Attendance Prerequisite: To be eligible for any placement drive, students must have maintained good academic standing with a minimum aggregate attendance of 75% in the preceding academic year as recorded in ERP. **Placement Policy 2026**, p. 1",
+      "answer_status": "grounded",
+      "expected_abstention": false,
+      "abstained": false,
+      "answer_correct": true,
+      "required_facts": [
+        "July 31",
+        "6-week"
+      ],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026"
+      ],
+      "retrieved_chunk_ids": [
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "a8fa41b9-cbc7-4f36-948c-9fcaf4605aba",
+        "54aaff33-5f5c-4dfc-87c6-f4a8304c6450",
+        "a62cbe7e-0b55-49a7-af93-cc7010c70064",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "b8794527-93f3-42e4-bf57-3706afb2ec22"
+      ],
+      "expected_documents": [
+        "Placement Policy 2026"
+      ],
+      "expected_document_ranks": [
+        4
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 0.25,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "a20fc8fc-c6c5-4502-9ba2-00b3639313f3",
+          "document_title": "Academic Regulations 2026",
+          "page": 1
+        },
+        {
+          "document_id": "cad33027-8454-4e88-9fe0-990cbf8cbced",
+          "document_title": "Examination Guidelines 2026",
+          "page": 1
+        },
+        {
+          "document_id": "0b1aaab1-b4fe-41ff-948f-0346a58b45f6",
+          "document_title": "Placement Policy 2026",
+          "page": 1
+        }
+      ],
+      "citation_precision": 0.3333333333333333,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 12,
+      "unsupported_claim_count": 0,
+      "latency_ms": 18.5
+    },
+    {
+      "id": "RAG10",
+      "question": "What are the emergency contact details?",
+      "answer": "The retrieved evidence does not specify an exact emergency contact phone number.",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Examination Guidelines 2026"
+      ],
+      "retrieved_chunk_ids": [
+        "b8794527-93f3-42e4-bf57-3706afb2ec22",
+        "a8fa41b9-cbc7-4f36-948c-9fcaf4605aba",
+        "bda1f5e0-2931-4c45-bd27-602183ac1b4c"
+      ],
+      "expected_documents": [],
+      "expected_document_ranks": [],
+      "recall_at_k": null,
+      "mrr": null,
+      "relevant_chunk_found": null,
+      "citations": [],
+      "citation_precision": null,
+      "citation_completeness": null,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 11.8
+    },
+    {
+      "id": "RAG11",
+      "question": "If a student attends 60 out of 80 classes, what is their attendance percentage?",
+      "answer": "- Attendance percentage = 60 ÷ 80 × 100 = 75%. **Student Handbook 2024**, p. 1\n- 1.1 Minimum Attendance: All students are required to maintain a minimum attendance of 70% to be eligible to appear for the end-semester examinations. **Student Handbook 2024**, p. 1\n- 1.2 Medical exemption: Students can apply for medical condonation between 60% and 69% attendance with medical officer certification. **Student Handbook 2024**, p. 1\n- 3.1 Total marks for every theory course shall be 100, comprising 40% Continuous Internal Evaluation (CIE) and 60% Semester End Examination (SEE). **Academic Regulations 2026**, p. 1\n- 3.3 Minimum CIE Threshold: A student must secure a minimum of 40% (16 out of 40 marks) in CIE to be declared eligible to sit for the Semester End Examination. **Academic Regulations 2026**, p. 1\n- 1.2 Hall tickets are withheld automatically if: **Examination Guidelines 2026**, p. 1\n- Aggregate semester attendance is below 75% without authorized condonation. - Outstanding fee dues exist in the accounts section. - Disciplinary suspension has been ordered by the proctorial board. **Examination Guidelines 2026**, p. 1\n- ATTENDANCE REQUIREMENTS & DETENTION **Student Handbook 2024**, p. 1\n- 2.1 Aggregate Attendance: Every student must maintain a minimum mandatory aggregate attendance of 75% across all registered theory and practical courses in a semester to be eligible to appear for the Semester End Examinations (SEE). **Academic Regulations 2026**, p. 1\n- 2.2 Medical Condonation: Condonation of attendance shortage between 65% and 74% may be granted by the Dean of Academic Affairs on valid medical grounds, provided hospital admission records and medical certificates are submitted within 7 days of returning to campus. **Academic Regulations 2026**, p. 1\n- 2.3 Statutory Detention: A student whose attendance falls below 65% under any circumstances shall not be eligible for condonation and shall be detained for that semester. **Academic Regulations 2026**, p. 1\n\n**Important note:** A potential policy conflict was detected:\n- Historical policy discrepancy: 'Student Handbook 2024' (2023-2024) lists a 70% minimum attendance, while 'Academic Regulations 2026' (2025-2026) lists 75%. The retrieved documents do not state whether the older rule has been formally superseded.\nPlease consult the academic administration for an authoritative determination.",
+      "answer_status": "conflicting",
+      "expected_abstention": false,
+      "abstained": false,
+      "answer_correct": true,
+      "required_facts": [
+        "75%"
+      ],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26",
+        "54aaff33-5f5c-4dfc-87c6-f4a8304c6450",
+        "881bac17-43f7-4543-abad-2271a8824064",
+        "a8fa41b9-cbc7-4f36-948c-9fcaf4605aba",
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "f9e29133-b9a4-4da9-92ea-a771ae64ec31"
+      ],
+      "expected_documents": [
+        "Academic Regulations 2026"
+      ],
+      "expected_document_ranks": [
+        2
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 0.5,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "a7da4df2-eeb4-46da-91f4-3fb75da86284",
+          "document_title": "Student Handbook 2024",
+          "page": 1
+        },
+        {
+          "document_id": "a20fc8fc-c6c5-4502-9ba2-00b3639313f3",
+          "document_title": "Academic Regulations 2026",
+          "page": 1
+        },
+        {
+          "document_id": "cad33027-8454-4e88-9fe0-990cbf8cbced",
+          "document_title": "Examination Guidelines 2026",
+          "page": 1
+        }
+      ],
+      "citation_precision": 0.3333333333333333,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 11,
+      "unsupported_claim_count": 0,
+      "latency_ms": 19.8
+    },
+    {
+      "id": "RAG12",
+      "question": "Does a student with 70% attendance meet the sample attendance requirement?",
+      "answer": "- 1.1 Minimum Attendance: All students are required to maintain a minimum attendance of 70% to be eligible to appear for the end-semester examinations. **Student Handbook 2024**, p. 1\n- 1.2 Medical exemption: Students can apply for medical condonation between 60% and 69% attendance with medical officer certification. **Student Handbook 2024**, p. 1\n- ATTENDANCE REQUIREMENTS & DETENTION **Student Handbook 2024**, p. 1\n- 2.1 Aggregate Attendance: Every student must maintain a minimum mandatory aggregate attendance of 75% across all registered theory and practical courses in a semester to be eligible to appear for the Semester End Examinations (SEE). **Academic Regulations 2026**, p. 1\n- 2.2 Medical Condonation: Condonation of attendance shortage between 65% and 74% may be granted by the Dean of Academic Affairs on valid medical grounds, provided hospital admission records and medical certificates are submitted within 7 days of returning to campus. **Academic Regulations 2026**, p. 1\n- 2.3 Statutory Detention: A student whose attendance falls below 65% under any circumstances shall not be eligible for condonation and shall be detained for that semester. **Academic Regulations 2026**, p. 1\n- 1.1 All final year (7th & 8th semester) students seeking on-campus employment must register with the TAP Portal by July 31. **Placement Policy 2026**, p. 1\n- 1.2 Attendance Prerequisite: To be eligible for any placement drive, students must have maintained good academic standing with a minimum aggregate attendance of 75% in the preceding academic year as recorded in ERP. **Placement Policy 2026**, p. 1\n- 1.2 Hall tickets are withheld automatically if: **Examination Guidelines 2026**, p. 1\n- Aggregate semester attendance is below 75% without authorized condonation. - Outstanding fee dues exist in the accounts section. - Disciplinary suspension has been ordered by the proctorial board. **Examination Guidelines 2026**, p. 1\n\n**Important note:** A potential policy conflict was detected:\n- Historical policy discrepancy: 'Student Handbook 2024' (2023-2024) lists a 70% minimum attendance, while 'Placement Policy 2026' (2025-2026) lists 75%. The retrieved documents do not state whether the older rule has been formally superseded.\nPlease consult the academic administration for an authoritative determination.",
+      "answer_status": "conflicting",
+      "expected_abstention": false,
+      "abstained": false,
+      "answer_correct": true,
+      "required_facts": [
+        "75%",
+        "70%",
+        "historical"
+      ],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26",
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "a8fa41b9-cbc7-4f36-948c-9fcaf4605aba",
+        "bda1f5e0-2931-4c45-bd27-602183ac1b4c",
+        "881bac17-43f7-4543-abad-2271a8824064"
+      ],
+      "expected_documents": [
+        "Academic Regulations 2026",
+        "Student Handbook 2024"
+      ],
+      "expected_document_ranks": [
+        2,
+        1
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 1.0,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "a7da4df2-eeb4-46da-91f4-3fb75da86284",
+          "document_title": "Student Handbook 2024",
+          "page": 1
+        },
+        {
+          "document_id": "a20fc8fc-c6c5-4502-9ba2-00b3639313f3",
+          "document_title": "Academic Regulations 2026",
+          "page": 1
+        },
+        {
+          "document_id": "0b1aaab1-b4fe-41ff-948f-0346a58b45f6",
+          "document_title": "Placement Policy 2026",
+          "page": 1
+        },
+        {
+          "document_id": "cad33027-8454-4e88-9fe0-990cbf8cbced",
+          "document_title": "Examination Guidelines 2026",
+          "page": 1
+        }
+      ],
+      "citation_precision": 0.5,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 10,
+      "unsupported_claim_count": 0,
+      "latency_ms": 17.1
+    },
+    {
+      "id": "RAG13",
+      "question": "Why is attendance checked separately for each course?",
+      "answer": "The available documents state attendance requirements, but do not explain why attendance is checked separately for each course.\n\nSources:\n- **Academic Regulations 2026** (page 1, SECTION 2. ATTENDANCE REQUIREMENTS & DETENTION)",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "54aaff33-5f5c-4dfc-87c6-f4a8304c6450",
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "a8fa41b9-cbc7-4f36-948c-9fcaf4605aba",
+        "881bac17-43f7-4543-abad-2271a8824064"
+      ],
+      "expected_documents": [
+        "Academic Regulations 2026"
+      ],
+      "expected_document_ranks": [
+        1
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 1.0,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "a20fc8fc-c6c5-4502-9ba2-00b3639313f3",
+          "document_title": "Academic Regulations 2026",
+          "page": 1
+        }
+      ],
+      "citation_precision": 1.0,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 14.1
+    },
+    {
+      "id": "RAG14",
+      "question": "What factors may influence hostel allocation?",
+      "answer": "The retrieved hostel material does not specify allocation factors or criteria.\n\nSources:\n- **Student Handbook 2024** (page 1, 2.2 Sunday mess facility is open to outside guests on payment of standard cafeteria token charges.)",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "814d07d8-04f4-4e49-ae5a-72aa9ef30894",
+        "b6753fa0-48be-46de-962d-9910bf28db62",
+        "a62cbe7e-0b55-49a7-af93-cc7010c70064",
+        "86718617-c689-479a-9da6-e1a53d5b7d62",
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "54aaff33-5f5c-4dfc-87c6-f4a8304c6450"
+      ],
+      "expected_documents": [],
+      "expected_document_ranks": [],
+      "recall_at_k": null,
+      "mrr": null,
+      "relevant_chunk_found": null,
+      "citations": [
+        {
+          "document_id": "a7da4df2-eeb4-46da-91f4-3fb75da86284",
+          "document_title": "Student Handbook 2024",
+          "page": 1
+        }
+      ],
+      "citation_precision": 0.0,
+      "citation_completeness": null,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 11.5
+    },
+    {
+      "id": "RAG15",
+      "question": "What should a student do if they cannot access the student portal?",
+      "answer": "The retrieved documents mention the student portal but do not explain how students sign in or recover access.\n\nSources:\n- **Examination Guidelines 2026** (page 1, SECTION 1. HALL TICKETS & ELIGIBILITY VERIFICATION)\n- **Placement Policy 2026** (page 1, SECTION 1. REGISTRATION & ELIGIBILITY)",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Examination Guidelines 2026",
+        "Placement Policy 2026"
+      ],
+      "retrieved_chunk_ids": [
+        "a8fa41b9-cbc7-4f36-948c-9fcaf4605aba",
+        "b8794527-93f3-42e4-bf57-3706afb2ec22",
+        "86718617-c689-479a-9da6-e1a53d5b7d62",
+        "a62cbe7e-0b55-49a7-af93-cc7010c70064",
+        "f9e29133-b9a4-4da9-92ea-a771ae64ec31",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03"
+      ],
+      "expected_documents": [
+        "Examination Guidelines 2026"
+      ],
+      "expected_document_ranks": [
+        1
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 1.0,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "cad33027-8454-4e88-9fe0-990cbf8cbced",
+          "document_title": "Examination Guidelines 2026",
+          "page": 1
+        },
+        {
+          "document_id": "0b1aaab1-b4fe-41ff-948f-0346a58b45f6",
+          "document_title": "Placement Policy 2026",
+          "page": 1
+        }
+      ],
+      "citation_precision": 0.5,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 11.6
+    },
+    {
+      "id": "RAG16",
+      "question": "What is the process for obtaining a bonafide certificate?",
+      "answer": "The retrieved evidence does not specify the process for obtaining a bonafide certificate.",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "881bac17-43f7-4543-abad-2271a8824064",
+        "f9e29133-b9a4-4da9-92ea-a771ae64ec31",
+        "22db8a40-3133-447f-96d2-4f8cf50d5729",
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26"
+      ],
+      "expected_documents": [],
+      "expected_document_ranks": [],
+      "recall_at_k": null,
+      "mrr": null,
+      "relevant_chunk_found": null,
+      "citations": [],
+      "citation_precision": null,
+      "citation_completeness": null,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 15.9
+    },
+    {
+      "id": "RAG17",
+      "question": "What happens if a student does not meet the placement eligibility criteria?",
+      "answer": "- 1.1 All final year (7th & 8th semester) students seeking on-campus employment must register with the TAP Portal by July 31. **Placement Policy 2026**, p. 1\n- 1.2 Attendance Prerequisite: To be eligible for any placement drive, students must have maintained good academic standing with a minimum aggregate attendance of 75% in the preceding academic year as recorded in ERP. **Placement Policy 2026**, p. 1\n- 1.3 Backlog Eligibility: **Placement Policy 2026**, p. 1\n- Tier 1 (Dream Companies >= 10 LPA): Zero (0) active backlogs at the time of recruitment drive application. - Tier 2 (Core & IT Services < 10 LPA): At most one (1) active backlog allowed at the time of online assessment. - Students with two (2) or more active backlogs are debarred from all on-campus placement drives until the supplementary examination results clear the standing backlogs. **Placement Policy 2026**, p. 1\n- 1.1 Hall tickets are generated digitally on the student portal five (5) days prior to the commencement of end-semester examinations. **Examination Guidelines 2026**, p. 1\n- 1.2 Hall tickets are withheld automatically if: **Examination Guidelines 2026**, p. 1\n- Aggregate semester attendance is below 75% without authorized condonation. - Outstanding fee dues exist in the accounts section. - Disciplinary suspension has been ordered by the proctorial board. **Examination Guidelines 2026**, p. 1\n- 2.1 Aggregate Attendance: Every student must maintain a minimum mandatory aggregate attendance of 75% across all registered theory and practical courses in a semester to be eligible to appear for the Semester End Examinations (SEE). **Placement Policy 2026**, p. 1\n- 2.3 Statutory Detention: A student whose attendance falls below 65% under any circumstances shall not be eligible for condonation and shall be detained for that semester. **Academic Regulations 2026**, p. 1",
+      "answer_status": "grounded",
+      "expected_abstention": false,
+      "abstained": false,
+      "answer_correct": true,
+      "required_facts": [
+        "debarred",
+        "backlogs",
+        "supplementary"
+      ],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026"
+      ],
+      "retrieved_chunk_ids": [
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "d9d4841c-9bc6-4097-9e2d-c6a2a0e436d8",
+        "b8794527-93f3-42e4-bf57-3706afb2ec22",
+        "a8fa41b9-cbc7-4f36-948c-9fcaf4605aba",
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "82fef419-0374-4133-957c-db618afd46d8"
+      ],
+      "expected_documents": [
+        "Placement Policy 2026"
+      ],
+      "expected_document_ranks": [
+        1
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 1.0,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "0b1aaab1-b4fe-41ff-948f-0346a58b45f6",
+          "document_title": "Placement Policy 2026",
+          "page": 1
+        },
+        {
+          "document_id": "cad33027-8454-4e88-9fe0-990cbf8cbced",
+          "document_title": "Examination Guidelines 2026",
+          "page": 1
+        },
+        {
+          "document_id": "a20fc8fc-c6c5-4502-9ba2-00b3639313f3",
+          "document_title": "Academic Regulations 2026",
+          "page": 1
+        }
+      ],
+      "citation_precision": 0.3333333333333333,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 9,
+      "unsupported_claim_count": 0,
+      "latency_ms": 18.1
+    },
+    {
+      "id": "RAG18",
+      "question": "What should students consider before applying for hostel accommodation?",
+      "answer": "The retrieved material does not list hostel application criteria. It does state: HOSTEL & PERIMETER REGULATIONS\n2.1 All hostel residents must return to the campus perimeter before 8:30 PM. **Student Handbook 2024**, p. 1",
+      "answer_status": "grounded",
+      "expected_abstention": false,
+      "abstained": false,
+      "answer_correct": true,
+      "required_facts": [
+        "8:30 PM"
+      ],
+      "retrieved_documents": [
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "814d07d8-04f4-4e49-ae5a-72aa9ef30894",
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "bda1f5e0-2931-4c45-bd27-602183ac1b4c",
+        "d9d4841c-9bc6-4097-9e2d-c6a2a0e436d8",
+        "a62cbe7e-0b55-49a7-af93-cc7010c70064"
+      ],
+      "expected_documents": [
+        "Student Handbook 2024"
+      ],
+      "expected_document_ranks": [
+        1
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 1.0,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "a7da4df2-eeb4-46da-91f4-3fb75da86284",
+          "document_title": "Student Handbook 2024",
+          "page": 1
+        }
+      ],
+      "citation_precision": 1.0,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 1,
+      "unsupported_claim_count": 0,
+      "latency_ms": 17.1
+    },
+    {
+      "id": "RAG19",
+      "question": "How are attendance requirements connected to examination eligibility?",
+      "answer": "- ATTENDANCE REQUIREMENTS & DETENTION **Academic Regulations 2026**, p. 1\n- 2.1 Aggregate Attendance: Every student must maintain a minimum mandatory aggregate attendance of 75% across all registered theory and practical courses in a semester to be eligible to appear for the Semester End Examinations (SEE). **Academic Regulations 2026**, p. 1\n- 2.2 Medical Condonation: Condonation of attendance shortage between 65% and 74% may be granted by the Dean of Academic Affairs on valid medical grounds, provided hospital admission records and medical certificates are submitted within 7 days of returning to campus. **Academic Regulations 2026**, p. 1\n- 2.3 Statutory Detention: A student whose attendance falls below 65% under any circumstances shall not be eligible for condonation and shall be detained for that semester. **Academic Regulations 2026**, p. 1\n- 1.1 All final year (7th & 8th semester) students seeking on-campus employment must register with the TAP Portal by July 31. **Placement Policy 2026**, p. 1\n- 1.2 Attendance Prerequisite: To be eligible for any placement drive, students must have maintained good academic standing with a minimum aggregate attendance of 75% in the preceding academic year as recorded in ERP. **Placement Policy 2026**, p. 1\n- 1.3 Backlog Eligibility: **Placement Policy 2026**, p. 1\n- Tier 1 (Dream Companies >= 10 LPA): Zero (0) active backlogs at the time of recruitment drive application. - Tier 2 (Core & IT Services < 10 LPA): At most one (1) active backlog allowed at the time of online assessment. - Students with two (2) or more active backlogs are debarred from all on-campus placement drives until the supplementary examination results clear the standing backlogs. **Placement Policy 2026**, p. 1\n- 1.1 Hall tickets are generated digitally on the student portal five (5) days prior to the commencement of end-semester examinations. **Examination Guidelines 2026**, p. 1\n- 1.2 Hall tickets are withheld automatically if: **Examination Guidelines 2026**, p. 1\n- Aggregate semester attendance is below 75% without authorized condonation. - Outstanding fee dues exist in the accounts section. - Disciplinary suspension has been ordered by the proctorial board. **Examination Guidelines 2026**, p. 1\n\n**Important note:** A potential policy conflict was detected:\n- Historical policy discrepancy: 'Student Handbook 2024' (2023-2024) lists a 70% minimum attendance, while 'Placement Policy 2026' (2025-2026) lists 75%. The retrieved documents do not state whether the older rule has been formally superseded.\nPlease consult the academic administration for an authoritative determination.",
+      "answer_status": "conflicting",
+      "expected_abstention": false,
+      "abstained": false,
+      "answer_correct": true,
+      "required_facts": [
+        "75%",
+        "hall ticket"
+      ],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "d9d4841c-9bc6-4097-9e2d-c6a2a0e436d8",
+        "b8794527-93f3-42e4-bf57-3706afb2ec22",
+        "a8fa41b9-cbc7-4f36-948c-9fcaf4605aba",
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26",
+        "cde7f62e-52cb-4377-b913-175f9019729f",
+        "54aaff33-5f5c-4dfc-87c6-f4a8304c6450",
+        "881bac17-43f7-4543-abad-2271a8824064"
+      ],
+      "expected_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026"
+      ],
+      "expected_document_ranks": [
+        1,
+        4
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 1.0,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "a20fc8fc-c6c5-4502-9ba2-00b3639313f3",
+          "document_title": "Academic Regulations 2026",
+          "page": 1
+        },
+        {
+          "document_id": "0b1aaab1-b4fe-41ff-948f-0346a58b45f6",
+          "document_title": "Placement Policy 2026",
+          "page": 1
+        },
+        {
+          "document_id": "cad33027-8454-4e88-9fe0-990cbf8cbced",
+          "document_title": "Examination Guidelines 2026",
+          "page": 1
+        }
+      ],
+      "citation_precision": 0.6666666666666666,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 11,
+      "unsupported_claim_count": 0,
+      "latency_ms": 58.2
+    },
+    {
+      "id": "RAG20",
+      "question": "Which documents or procedures might a student need when applying for hostel accommodation?",
+      "answer": "The retrieved hostel material covers resident rules but does not specify an application procedure or required documents.\n\nSources:\n- **Student Handbook 2024** (page 1, 2.2 Sunday mess facility is open to outside guests on payment of standard cafeteria token charges.)",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "814d07d8-04f4-4e49-ae5a-72aa9ef30894",
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26",
+        "881bac17-43f7-4543-abad-2271a8824064",
+        "54aaff33-5f5c-4dfc-87c6-f4a8304c6450",
+        "bda1f5e0-2931-4c45-bd27-602183ac1b4c"
+      ],
+      "expected_documents": [
+        "Student Handbook 2024"
+      ],
+      "expected_document_ranks": [
+        1
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 1.0,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "a7da4df2-eeb4-46da-91f4-3fb75da86284",
+          "document_title": "Student Handbook 2024",
+          "page": 1
+        }
+      ],
+      "citation_precision": 1.0,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 15.1
+    },
+    {
+      "id": "RAG21",
+      "question": "What should a student do if they have an academic issue and cannot access the student portal?",
+      "answer": "The retrieved documents mention the student portal but do not explain how students sign in or recover access.\n\nSources:\n- **Placement Policy 2026** (page 1, SECTION 1. REGISTRATION & ELIGIBILITY)",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "a62cbe7e-0b55-49a7-af93-cc7010c70064",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "86718617-c689-479a-9da6-e1a53d5b7d62",
+        "0aa97ad1-3069-4532-b5ca-9b10b773936c",
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26"
+      ],
+      "expected_documents": [
+        "Examination Guidelines 2026"
+      ],
+      "expected_document_ranks": [
+        null
+      ],
+      "recall_at_k": 0.0,
+      "mrr": 0.0,
+      "relevant_chunk_found": false,
+      "citations": [
+        {
+          "document_id": "0b1aaab1-b4fe-41ff-948f-0346a58b45f6",
+          "document_title": "Placement Policy 2026",
+          "page": 1
+        }
+      ],
+      "citation_precision": 0.0,
+      "citation_completeness": 0.0,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 15.8
+    },
+    {
+      "id": "RAG22",
+      "question": "How do semester milestones and examination eligibility relate?",
+      "answer": "- 3.1 Total marks for every theory course shall be 100, comprising 40% Continuous Internal Evaluation (CIE) and 60% Semester End Examination (SEE). **Academic Regulations 2026**, p. 1\n- 3.2 CIE shall consist of two mid-term assessments (20 marks each, averaged), classroom quizzes (10 marks), and experiential assignments/case studies (10 marks). **Academic Regulations 2026**, p. 1\n- 3.3 Minimum CIE Threshold: A student must secure a minimum of 40% (16 out of 40 marks) in CIE to be declared eligible to sit for the Semester End Examination. **Academic Regulations 2026**, p. 1\n- 1.1 All final year (7th & 8th semester) students seeking on-campus employment must register with the TAP Portal by July 31. **Placement Policy 2026**, p. 1\n- 1.2 Attendance Prerequisite: To be eligible for any placement drive, students must have maintained good academic standing with a minimum aggregate attendance of 75% in the preceding academic year as recorded in ERP. **Placement Policy 2026**, p. 1\n- 1.3 Backlog Eligibility: **Placement Policy 2026**, p. 1\n- Tier 1 (Dream Companies >= 10 LPA): Zero (0) active backlogs at the time of recruitment drive application. - Tier 2 (Core & IT Services < 10 LPA): At most one (1) active backlog allowed at the time of online assessment. - Students with two (2) or more active backlogs are debarred from all on-campus placement drives until the supplementary examination results clear the standing backlogs. **Placement Policy 2026**, p. 1\n- 2.1 Aggregate Attendance: Every student must maintain a minimum mandatory aggregate attendance of 75% across all registered theory and practical courses in a semester to be eligible to appear for the Semester End Examinations (SEE). **Placement Policy 2026**, p. 1\n- 2.3 Statutory Detention: A student whose attendance falls below 65% under any circumstances shall not be eligible for condonation and shall be detained for that semester. **Academic Regulations 2026**, p. 1\n- The detained candidate must re-register for the entire semester during the subsequent academic cycle. **Academic Regulations 2026**, p. 1\n- 1.1 Hall tickets are generated digitally on the student portal five (5) days prior to the commencement of end-semester examinations. **Examination Guidelines 2026**, p. 1",
+      "answer_status": "grounded",
+      "expected_abstention": false,
+      "abstained": false,
+      "answer_correct": true,
+      "required_facts": [
+        "75%",
+        "July 31",
+        "hall ticket"
+      ],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026"
+      ],
+      "retrieved_chunk_ids": [
+        "54aaff33-5f5c-4dfc-87c6-f4a8304c6450",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "d9d4841c-9bc6-4097-9e2d-c6a2a0e436d8",
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "b8794527-93f3-42e4-bf57-3706afb2ec22",
+        "cde7f62e-52cb-4377-b913-175f9019729f",
+        "a62cbe7e-0b55-49a7-af93-cc7010c70064",
+        "a8fa41b9-cbc7-4f36-948c-9fcaf4605aba",
+        "b6753fa0-48be-46de-962d-9910bf28db62",
+        "22db8a40-3133-447f-96d2-4f8cf50d5729"
+      ],
+      "expected_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026"
+      ],
+      "expected_document_ranks": [
+        1,
+        5,
+        2
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 1.0,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "a20fc8fc-c6c5-4502-9ba2-00b3639313f3",
+          "document_title": "Academic Regulations 2026",
+          "page": 1
+        },
+        {
+          "document_id": "0b1aaab1-b4fe-41ff-948f-0346a58b45f6",
+          "document_title": "Placement Policy 2026",
+          "page": 1
+        },
+        {
+          "document_id": "cad33027-8454-4e88-9fe0-990cbf8cbced",
+          "document_title": "Examination Guidelines 2026",
+          "page": 1
+        }
+      ],
+      "citation_precision": 1.0,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 11,
+      "unsupported_claim_count": 0,
+      "latency_ms": 71.0
+    },
+    {
+      "id": "RAG23",
+      "question": "What student services are available through the library and student portal?",
+      "answer": "- HALL TICKETS & ELIGIBILITY VERIFICATION **Examination Guidelines 2026**, p. 1\n- 1.1 Hall tickets are generated digitally on the student portal five (5) days prior to the commencement of end-semester examinations. **Examination Guidelines 2026**, p. 1\n- RE-EVALUATION & CHALLENGE VALUATION **Examination Guidelines 2026**, p. 1\n- 2.1 A candidate aggrieved with their theory semester-end examination score may apply for re-evaluation within ten (10) working days from the date of result declaration on the college portal. **Examination Guidelines 2026**, p. 1\n- The retrieved documents do not describe library services. **Examination Guidelines 2026**, p. 1",
+      "answer_status": "grounded",
+      "expected_abstention": false,
+      "abstained": false,
+      "answer_correct": true,
+      "required_facts": [
+        "hall ticket",
+        "re-evaluation"
+      ],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "d9d4841c-9bc6-4097-9e2d-c6a2a0e436d8",
+        "86718617-c689-479a-9da6-e1a53d5b7d62",
+        "b8794527-93f3-42e4-bf57-3706afb2ec22",
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "0aa97ad1-3069-4532-b5ca-9b10b773936c",
+        "b6753fa0-48be-46de-962d-9910bf28db62",
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26",
+        "bda1f5e0-2931-4c45-bd27-602183ac1b4c"
+      ],
+      "expected_documents": [
+        "Examination Guidelines 2026"
+      ],
+      "expected_document_ranks": [
+        3
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 0.3333333333333333,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "cad33027-8454-4e88-9fe0-990cbf8cbced",
+          "document_title": "Examination Guidelines 2026",
+          "page": 1
+        }
+      ],
+      "citation_precision": 1.0,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 5,
+      "unsupported_claim_count": 0,
+      "latency_ms": 58.2
+    },
+    {
+      "id": "RAG24",
+      "question": "Which procedures should a student follow when requesting official college documentation?",
+      "answer": "The retrieved evidence does not specify a procedure for requesting official college documentation.",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "b6753fa0-48be-46de-962d-9910bf28db62",
+        "bda1f5e0-2931-4c45-bd27-602183ac1b4c",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26",
+        "a62cbe7e-0b55-49a7-af93-cc7010c70064"
+      ],
+      "expected_documents": [],
+      "expected_document_ranks": [],
+      "recall_at_k": null,
+      "mrr": null,
+      "relevant_chunk_found": null,
+      "citations": [],
+      "citation_precision": null,
+      "citation_completeness": null,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 14.9
+    },
+    {
+      "id": "RAG25",
+      "question": "A student has 72% attendance. What does the sample attendance policy say about their examination eligibility?",
+      "answer": "- ATTENDANCE REQUIREMENTS & DETENTION **Academic Regulations 2026**, p. 1\n- 2.1 Aggregate Attendance: Every student must maintain a minimum mandatory aggregate attendance of 75% across all registered theory and practical courses in a semester to be eligible to appear for the Semester End Examinations (SEE). **Academic Regulations 2026**, p. 1\n- 2.2 Medical Condonation: Condonation of attendance shortage between 65% and 74% may be granted by the Dean of Academic Affairs on valid medical grounds, provided hospital admission records and medical certificates are submitted within 7 days of returning to campus. **Academic Regulations 2026**, p. 1\n- 2.3 Statutory Detention: A student whose attendance falls below 65% under any circumstances shall not be eligible for condonation and shall be detained for that semester. **Academic Regulations 2026**, p. 1\n- 1.1 All final year (7th & 8th semester) students seeking on-campus employment must register with the TAP Portal by July 31. **Placement Policy 2026**, p. 1\n- 1.2 Attendance Prerequisite: To be eligible for any placement drive, students must have maintained good academic standing with a minimum aggregate attendance of 75% in the preceding academic year as recorded in ERP. **Placement Policy 2026**, p. 1\n- 1.3 Backlog Eligibility: **Placement Policy 2026**, p. 1\n- Tier 1 (Dream Companies >= 10 LPA): Zero (0) active backlogs at the time of recruitment drive application. - Tier 2 (Core & IT Services < 10 LPA): At most one (1) active backlog allowed at the time of online assessment. - Students with two (2) or more active backlogs are debarred from all on-campus placement drives until the supplementary examination results clear the standing backlogs. **Placement Policy 2026**, p. 1\n- 2.1 A candidate aggrieved with their theory semester-end examination score may apply for re-evaluation within ten (10) working days from the date of result declaration on the college portal. **Examination Guidelines 2026**, p. 1\n- 1.1 Hall tickets are generated digitally on the student portal five (5) days prior to the commencement of end-semester examinations. **Examination Guidelines 2026**, p. 1\n\n**Important note:** A potential policy conflict was detected:\n- Historical policy discrepancy: 'Student Handbook 2024' (2023-2024) lists a 70% minimum attendance, while 'Placement Policy 2026' (2025-2026) lists 75%. The retrieved documents do not state whether the older rule has been formally superseded.\nPlease consult the academic administration for an authoritative determination.",
+      "answer_status": "conflicting",
+      "expected_abstention": false,
+      "abstained": false,
+      "answer_correct": true,
+      "required_facts": [
+        "65%",
+        "74%",
+        "Dean",
+        "medical"
+      ],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "d9d4841c-9bc6-4097-9e2d-c6a2a0e436d8",
+        "b6753fa0-48be-46de-962d-9910bf28db62",
+        "b8794527-93f3-42e4-bf57-3706afb2ec22",
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26",
+        "a8fa41b9-cbc7-4f36-948c-9fcaf4605aba",
+        "54aaff33-5f5c-4dfc-87c6-f4a8304c6450"
+      ],
+      "expected_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026"
+      ],
+      "expected_document_ranks": [
+        1,
+        4
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 1.0,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "a20fc8fc-c6c5-4502-9ba2-00b3639313f3",
+          "document_title": "Academic Regulations 2026",
+          "page": 1
+        },
+        {
+          "document_id": "0b1aaab1-b4fe-41ff-948f-0346a58b45f6",
+          "document_title": "Placement Policy 2026",
+          "page": 1
+        },
+        {
+          "document_id": "cad33027-8454-4e88-9fe0-990cbf8cbced",
+          "document_title": "Examination Guidelines 2026",
+          "page": 1
+        }
+      ],
+      "citation_precision": 0.6666666666666666,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 10,
+      "unsupported_claim_count": 0,
+      "latency_ms": 58.8
+    },
+    {
+      "id": "RAG26",
+      "question": "A student wants to apply for placements and hostel accommodation. What separate requirements should they check?",
+      "answer": "- 1.2 Attendance Prerequisite: To be eligible for any placement drive, students must have maintained good academic standing with a minimum aggregate attendance of 75% in the preceding academic year as recorded in ERP. **Placement Policy 2026**, p. 1\n- 2.1 Fast-Track 8th Semester Internship: Students who secure pre-placement offers (PPO) or 6-month industry internships may be granted fast-track leave in the 8th semester, provided they have zero backlogs and CGPA >= 7.5. **Placement Policy 2026**, p. 1\n- 2.1 All hostel residents must return to the campus perimeter before 8:30 PM. **Student Handbook 2024**, p. 1",
+      "answer_status": "grounded",
+      "expected_abstention": false,
+      "abstained": false,
+      "answer_correct": true,
+      "required_facts": [
+        "75%",
+        "backlog",
+        "8:30 PM"
+      ],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26",
+        "814d07d8-04f4-4e49-ae5a-72aa9ef30894",
+        "86718617-c689-479a-9da6-e1a53d5b7d62",
+        "881bac17-43f7-4543-abad-2271a8824064",
+        "a62cbe7e-0b55-49a7-af93-cc7010c70064",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "b6753fa0-48be-46de-962d-9910bf28db62",
+        "d9d4841c-9bc6-4097-9e2d-c6a2a0e436d8",
+        "82fef419-0374-4133-957c-db618afd46d8",
+        "22db8a40-3133-447f-96d2-4f8cf50d5729",
+        "54aaff33-5f5c-4dfc-87c6-f4a8304c6450",
+        "bda1f5e0-2931-4c45-bd27-602183ac1b4c"
+      ],
+      "expected_documents": [
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "expected_document_ranks": [
+        4,
+        2
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 0.5,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "0b1aaab1-b4fe-41ff-948f-0346a58b45f6",
+          "document_title": "Placement Policy 2026",
+          "page": 1
+        },
+        {
+          "document_id": "a7da4df2-eeb4-46da-91f4-3fb75da86284",
+          "document_title": "Student Handbook 2024",
+          "page": 1
+        }
+      ],
+      "citation_precision": 1.0,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 3,
+      "unsupported_claim_count": 0,
+      "latency_ms": 67.6
+    },
+    {
+      "id": "RAG27",
+      "question": "Explain the relationship between attendance, semester progression and examination eligibility using the available documents.",
+      "answer": "- 2.1 Aggregate Attendance: Every student must maintain a minimum mandatory aggregate attendance of 75% across all registered theory and practical courses in a semester to be eligible to appear for the Semester End Examinations (SEE). **Academic Regulations 2026**, p. 1\n- 2.3 Statutory Detention: A student whose attendance falls below 65% under any circumstances shall not be eligible for condonation and shall be detained for that semester. **Academic Regulations 2026**, p. 1\n- The detained candidate must re-register for the entire semester during the subsequent academic cycle. **Academic Regulations 2026**, p. 1\n- 1.2 Hall tickets are withheld automatically if: **Examination Guidelines 2026**, p. 1\n\n**Important note:** A potential policy conflict was detected:\n- Historical policy discrepancy: 'Student Handbook 2024' (2023-2024) lists a 70% minimum attendance, while 'Academic Regulations 2026' (2025-2026) lists 75%. The retrieved documents do not state whether the older rule has been formally superseded.\nPlease consult the academic administration for an authoritative determination.",
+      "answer_status": "conflicting",
+      "expected_abstention": false,
+      "abstained": false,
+      "answer_correct": true,
+      "required_facts": [
+        "75%",
+        "below 65%",
+        "re-register",
+        "hall ticket"
+      ],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "18e60165-a32d-4dbc-b9ca-5c2f03b72a26",
+        "54aaff33-5f5c-4dfc-87c6-f4a8304c6450",
+        "d9d4841c-9bc6-4097-9e2d-c6a2a0e436d8",
+        "a62cbe7e-0b55-49a7-af93-cc7010c70064",
+        "a8fa41b9-cbc7-4f36-948c-9fcaf4605aba",
+        "b8794527-93f3-42e4-bf57-3706afb2ec22",
+        "cde7f62e-52cb-4377-b913-175f9019729f",
+        "b6753fa0-48be-46de-962d-9910bf28db62"
+      ],
+      "expected_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026"
+      ],
+      "expected_document_ranks": [
+        2,
+        7
+      ],
+      "recall_at_k": 0.5,
+      "mrr": 0.5,
+      "relevant_chunk_found": true,
+      "citations": [
+        {
+          "document_id": "a20fc8fc-c6c5-4502-9ba2-00b3639313f3",
+          "document_title": "Academic Regulations 2026",
+          "page": 1
+        },
+        {
+          "document_id": "cad33027-8454-4e88-9fe0-990cbf8cbced",
+          "document_title": "Examination Guidelines 2026",
+          "page": 1
+        }
+      ],
+      "citation_precision": 1.0,
+      "citation_completeness": 1.0,
+      "verified_claim_count": 4,
+      "unsupported_claim_count": 0,
+      "latency_ms": 80.7
+    },
+    {
+      "id": "RAG28",
+      "question": "What is the exact emergency contact phone number?",
+      "answer": "The retrieved evidence does not specify an exact emergency contact phone number.",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Examination Guidelines 2026"
+      ],
+      "retrieved_chunk_ids": [
+        "f9e29133-b9a4-4da9-92ea-a771ae64ec31",
+        "a8fa41b9-cbc7-4f36-948c-9fcaf4605aba",
+        "b8794527-93f3-42e4-bf57-3706afb2ec22"
+      ],
+      "expected_documents": [],
+      "expected_document_ranks": [],
+      "recall_at_k": null,
+      "mrr": null,
+      "relevant_chunk_found": null,
+      "citations": [],
+      "citation_precision": null,
+      "citation_completeness": null,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 14.1
+    },
+    {
+      "id": "RAG29",
+      "question": "Is the mentioned ₹95,000 tuition fee the actual fee charged by BMSIT?",
+      "answer": "The available institutional documents do not establish ₹95,000 as the actual BMSIT tuition fee. A synthetic or sample amount should not be treated as an official charge.",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026"
+      ],
+      "retrieved_chunk_ids": [
+        "2fd94561-0878-4967-a7ee-eca971c4d76e",
+        "a8fa41b9-cbc7-4f36-948c-9fcaf4605aba",
+        "f9e29133-b9a4-4da9-92ea-a771ae64ec31",
+        "b85a4994-6584-48ab-9af7-6be0f11aaa03",
+        "86718617-c689-479a-9da6-e1a53d5b7d62",
+        "8dc93885-2d52-452d-94cc-0d431f2b3bcc"
+      ],
+      "expected_documents": [],
+      "expected_document_ranks": [],
+      "recall_at_k": null,
+      "mrr": null,
+      "relevant_chunk_found": null,
+      "citations": [],
+      "citation_precision": null,
+      "citation_completeness": null,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 16.2
+    },
+    {
+      "id": "RAG30",
+      "question": "What is the exact deadline for hostel applications?",
+      "answer": "The retrieved evidence does not specify an exact application deadline for hostel accommodation.",
+      "answer_status": "unsupported",
+      "expected_abstention": true,
+      "abstained": true,
+      "answer_correct": true,
+      "required_facts": [],
+      "retrieved_documents": [
+        "Academic Regulations 2026",
+        "Examination Guidelines 2026",
+        "Placement Policy 2026",
+        "Student Handbook 2024"
+      ],
+      "retrieved_chunk_ids": [
+        "814d07d8-04f4-4e49-ae5a-72aa9ef30894",
+        "f9e29133-b9a4-4da9-92ea-a771ae64ec31",
+        "22db8a40-3133-447f-96d2-4f8cf50d5729",
+        "d9d4841c-9bc6-4097-9e2d-c6a2a0e436d8"
+      ],
+      "expected_documents": [
+        "Student Handbook 2024"
+      ],
+      "expected_document_ranks": [
+        1
+      ],
+      "recall_at_k": 1.0,
+      "mrr": 1.0,
+      "relevant_chunk_found": true,
+      "citations": [],
+      "citation_precision": null,
+      "citation_completeness": 0.0,
+      "verified_claim_count": 0,
+      "unsupported_claim_count": 0,
+      "latency_ms": 17.2
+    }
+  ]
+}

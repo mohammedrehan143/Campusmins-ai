@@ -54,7 +54,15 @@ class EmbeddingGenerator:
                     results.append(embedding)
                 return results
             except Exception as e:
-                logger.warning(f"Gemini embedding API call failed: {e}. Falling back to deterministic local embedding.")
+                if (settings.ENVIRONMENT or "").casefold() == "production":
+                    logger.error("[EMBEDDING] Gemini embedding failed in production (%s)", type(e).__name__)
+                    raise RuntimeError("Gemini embedding failed; refusing incompatible local vectors in production.") from e
+                logger.warning("[EMBEDDING] Gemini embedding failed (%s); using local fallback outside production.", type(e).__name__)
+
+        elif (settings.ENVIRONMENT or "").casefold() == "production":
+            raise RuntimeError(
+                "GEMINI_API_KEY is required in production. Local fallback vectors are not compatible with stored Gemini embeddings."
+            )
 
         # Local deterministic normalized embedding generator (768 dimensions)
         return [self._local_deterministic_embedding(t) for t in texts]

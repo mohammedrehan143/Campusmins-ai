@@ -17,7 +17,9 @@ class FusedSearchResult:
         vector_rank: int = 999,
         keyword_rank: int = 999,
         rrf_score: float = 0.0,
-        rerank_score: float = 0.0
+        rerank_score: float = 0.0,
+        vector_score: float = 0.0,
+        keyword_score: float = 0.0,
     ):
         self.chunk_id = chunk_id
         self.document_id = document_id
@@ -32,6 +34,8 @@ class FusedSearchResult:
         self.keyword_rank = keyword_rank
         self.rrf_score = rrf_score
         self.rerank_score = rerank_score
+        self.vector_score = vector_score
+        self.keyword_score = keyword_score
 
 class RankFusion:
     """Reciprocal Rank Fusion (RRF) algorithm to combine semantic and lexical ranks."""
@@ -52,11 +56,14 @@ class RankFusion:
                     "data": res,
                     "vector_rank": rank,
                     "keyword_rank": 999,
-                    "rrf_score": 1.0 / (k + rank)
+                    "rrf_score": 1.0 / (k + rank),
+                    "vector_score": res.similarity_score,
+                    "keyword_score": 0.0,
                 }
             else:
                 chunk_map[res.chunk_id]["vector_rank"] = rank
                 chunk_map[res.chunk_id]["rrf_score"] += 1.0 / (k + rank)
+                chunk_map[res.chunk_id]["vector_score"] = res.similarity_score
 
         # 2. Process keyword results
         for rank, res in enumerate(keyword_results, start=1):
@@ -65,11 +72,14 @@ class RankFusion:
                     "data": res,
                     "vector_rank": 999,
                     "keyword_rank": rank,
-                    "rrf_score": 1.0 / (k + rank)
+                    "rrf_score": 1.0 / (k + rank),
+                    "vector_score": 0.0,
+                    "keyword_score": res.keyword_score,
                 }
             else:
                 chunk_map[res.chunk_id]["keyword_rank"] = rank
                 chunk_map[res.chunk_id]["rrf_score"] += 1.0 / (k + rank)
+                chunk_map[res.chunk_id]["keyword_score"] = res.keyword_score
 
         # 3. Create FusedSearchResult items
         fused: List[FusedSearchResult] = []
@@ -87,8 +97,10 @@ class RankFusion:
                 academic_year=base.academic_year,
                 vector_rank=item["vector_rank"],
                 keyword_rank=item["keyword_rank"],
-                rrf_score=item["rrf_score"]
+                rrf_score=item["rrf_score"],
+                vector_score=item["vector_score"],
+                keyword_score=item["keyword_score"],
             ))
 
-        fused.sort(key=lambda x: x.rrf_score, reverse=True)
+        fused.sort(key=lambda x: (-x.rrf_score, min(x.vector_rank, x.keyword_rank), x.chunk_id))
         return fused[:top_k]

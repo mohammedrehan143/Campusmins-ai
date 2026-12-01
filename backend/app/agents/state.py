@@ -16,6 +16,12 @@ class RetrievedEvidence(TypedDict):
     document_category: str
     academic_year: str
     score: float
+    query_hits: int
+    vector_rank: int
+    vector_score: float
+    keyword_rank: int
+    keyword_score: float
+    rrf_score: float
 
 class AgentCitation(TypedDict):
     document_id: str
@@ -26,6 +32,7 @@ class AgentCitation(TypedDict):
     snippet: str
     academic_year: Optional[str]
     version: Optional[str]
+    evidence_ref: Optional[str]
 
 class AgentState(TypedDict):
     query: str
@@ -37,10 +44,12 @@ class AgentState(TypedDict):
     is_multi_hop: bool
     sub_queries: List[SubQuery]
     evidences: List[RetrievedEvidence]
+    context_evidences: List[RetrievedEvidence]
     reasoning_summary: str
     policy_conflicts: List[Dict[str, Any]]
     verification_passed: bool
     unsupported_claims: List[str]
+    verified_claim_count: int
     answer_status: str  # 'grounded', 'unsupported', 'conflicting', 'clarification'
     final_answer: str
     citations: List[AgentCitation]

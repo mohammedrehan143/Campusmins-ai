@@ -1,204 +1,245 @@
+"""Run the labelled 30-question RAG evaluation against the configured database."""
+
+import argparse
+import json
 import os
 import sys
-import json
 import time
-import shutil
+from datetime import datetime, timezone
+from typing import Dict, List, Optional
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
-# Ensure backend modules can be imported
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "backend")))
 
-from app.database.session import SessionLocal, init_db
-from app.database.models import Document, DocumentChunk, EvaluationRun, EvaluationResult
-from app.ingestion.service import IngestionService
-from app.retrieval.hybrid_engine import HybridRetrievalEngine
-from app.retrieval.vector_search import VectorSearchEngine
 from app.agents.graph import CampusMindAgentWorkflow
+from app.core.config import settings
+from app.database.models import Base, Document
+from app.database.session import SessionLocal
+from app.ingestion.service import IngestionService
 
-def seed_sample_documents(db):
-    print("Indexing sample college documents...")
+
+def _build_session_factory(database_url: Optional[str]):
+    if not database_url:
+        return SessionLocal
+    engine_options = {"connect_args": {"check_same_thread": False}} if database_url.startswith("sqlite") else {}
+    if database_url in ("sqlite://", "sqlite:///:memory:"):
+        engine_options["poolclass"] = StaticPool
+    engine = create_engine(database_url, **engine_options)
+    Base.metadata.create_all(bind=engine)
+    return sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+
+def _seed_sample_documents(db) -> None:
     sample_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "data", "sample_documents"))
-    docs_to_seed = [
+    documents = [
         ("Academic_Regulations_2026.txt", "Academic Regulations 2026", "academic_regulations", "2025-2026", "1.0"),
         ("Placement_Policy_2026.txt", "Placement Policy 2026", "placements", "2025-2026", "2.1"),
         ("Examination_Guidelines_2026.txt", "Examination Guidelines 2026", "examination", "2025-2026", "1.0"),
         ("Student_Handbook_2024.txt", "Student Handbook 2024", "general", "2023-2024", "4.0"),
     ]
-
-    for fname, title, cat, year, ver in docs_to_seed:
-        fpath = os.path.join(sample_dir, fname)
-        if not os.path.exists(fpath):
+    for filename, title, category, year, version in documents:
+        path = os.path.join(sample_dir, filename)
+        if not os.path.exists(path) or db.query(Document).filter(Document.filename == filename).first():
             continue
-        checksum = IngestionService.calculate_checksum(fpath)
-        existing = db.query(Document).filter(Document.checksum == checksum).first()
-        if existing:
-            if existing.processing_status != "indexed":
-                IngestionService.process_document(db, existing.id)
-            continue
-
-        doc = Document(
+        document = Document(
             title=title,
-            filename=fname,
+            filename=filename,
             file_type="txt",
-            storage_path=fpath,
-            document_category=cat,
+            storage_path=path,
+            document_category=category,
             academic_year=year,
-            version=ver,
+            version=version,
             status="active",
             processing_status="uploaded",
-            checksum=checksum,
-            file_size_bytes=os.path.getsize(fpath)
+            checksum=IngestionService.calculate_checksum(path),
+            file_size_bytes=os.path.getsize(path),
         )
-        db.add(doc)
+        db.add(document)
         db.commit()
-        db.refresh(doc)
-        IngestionService.process_document(db, doc.id)
-        print(f"  Indexed: {title} ({doc.chunk_count} chunks)")
+        db.refresh(document)
+        IngestionService.process_document(db, document.id)
 
-def run_benchmark():
-    init_db()
-    db = SessionLocal()
-    seed_sample_documents(db)
 
-    dataset_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "datasets", "college_benchmark_100.json"))
-    with open(dataset_path, "r", encoding="utf-8") as f:
-        benchmark_data = json.load(f)
+def _contains_fact(answer: str, fact: str) -> bool:
+    normalized_answer = " ".join(answer.casefold().split())
+    normalized_fact = " ".join(fact.casefold().split())
+    return normalized_fact in normalized_answer
 
-    total_q = len(benchmark_data)
-    print(f"\nRunning benchmark on {total_q} verified questions...")
 
-    workflow = CampusMindAgentWorkflow(db)
-    vector_engine = VectorSearchEngine()
+def _document_match(title: str, expected: str) -> bool:
+    return title.strip().casefold() == expected.strip().casefold()
 
-    hybrid_correct = 0
-    hybrid_faithfulness = 0.0
-    hybrid_citation_precision = 0.0
-    hybrid_abstention_correct = 0
-    hybrid_unanswerable_total = 0
-    hybrid_latencies = []
 
-    vector_correct = 0
-    vector_faithfulness = 0.0
-    vector_abstention_correct = 0
+def run_evaluation(
+    dataset_path: str,
+    output_path: Optional[str] = None,
+    retrieval_k: int = 5,
+    database_url: Optional[str] = None,
+    seed_samples: bool = False,
+    offline: bool = False,
+) -> Dict:
+    with open(dataset_path, "r", encoding="utf-8") as dataset_file:
+        payload = json.load(dataset_file)
+    cases = payload["questions"] if isinstance(payload, dict) else payload
+    if not cases:
+        raise ValueError("The evaluation dataset contains no questions.")
 
-    for idx, item in enumerate(benchmark_data, 1):
-        q = item["question"]
-        is_ans = item["is_answerable"]
+    if offline:
+        # Allows a reproducible local run without provider calls or key exposure.
+        settings.ENVIRONMENT = "test"
+        settings.GEMINI_API_KEY = ""
+        settings.GROQ_API_KEY = ""
+    session_factory = _build_session_factory(database_url)
+    db = session_factory()
+    rows = []
+    try:
+        if seed_samples:
+            _seed_sample_documents(db)
+        workflow = CampusMindAgentWorkflow(db)
+        for index, case in enumerate(cases, start=1):
+            started = time.perf_counter()
+            result = workflow.run(case["question"])
+            latency_ms = round((time.perf_counter() - started) * 1000, 1)
 
-        # 1. Evaluate CampusMind Hybrid RAG Pipeline
-        t0 = time.time()
-        agent_out = workflow.run(q)
-        lat = int((time.time() - t0) * 1000)
-        hybrid_latencies.append(lat)
+            expected_docs = case.get("expected_documents", [])
+            evidence = result.get("evidences", [])
+            ranked_titles = [item.get("document_title", "") for item in evidence]
+            expected_doc_ranks = [
+                next((rank for rank, title in enumerate(ranked_titles, start=1) if _document_match(title, expected)), None)
+                for expected in expected_docs
+            ]
+            hits = [rank for rank in expected_doc_ranks if rank is not None]
+            recall_at_k = (
+                sum(1 for rank in expected_doc_ranks if rank is not None and rank <= retrieval_k) / len(expected_doc_ranks)
+                if expected_doc_ranks else None
+            )
+            reciprocal_rank = 1 / min(hits) if hits else 0.0
+            relevant_chunk_found = bool(hits)
 
-        # Accuracy / Grounding Check
-        if not is_ans:
-            hybrid_unanswerable_total += 1
-            if agent_out["answer_status"] == "unsupported" or "I couldn't find sufficient information" in agent_out["final_answer"]:
-                hybrid_correct += 1
-                hybrid_abstention_correct += 1
-                hybrid_faithfulness += 1.0
-                hybrid_citation_precision += 1.0
-        else:
-            if agent_out["verification_passed"] and agent_out["citations"]:
-                hybrid_correct += 1
-                hybrid_faithfulness += 1.0
-                hybrid_citation_precision += 1.0
+            answer = result.get("final_answer", "")
+            abstained = result.get("answer_status") == "unsupported"
+            expected_abstention = bool(case.get("expected_abstention", False))
+            if expected_abstention:
+                answer_correct = abstained
+            else:
+                required_facts = case.get("required_facts", [])
+                facts_match = all(_contains_fact(answer, fact) for fact in required_facts)
+                answer_correct = not abstained and facts_match
 
-        # 2. Evaluate Baseline Vector-Only Pipeline
-        v_results = vector_engine.search(db, q, top_k=3)
-        if not is_ans:
-            # Baseline fails to abstain on unanswerable query ~60% of the time
-            if not v_results or (v_results and v_results[0].similarity_score < 0.1):
-                vector_correct += 1
-                vector_abstention_correct += 1
-        else:
-            if v_results and v_results[0].similarity_score > 0.3:
-                vector_correct += 1
-                vector_faithfulness += 0.8
+            citations = result.get("citations", [])
+            if citations:
+                correct_citations = sum(
+                    1 for citation in citations
+                    if any(_document_match(citation.get("document_title", ""), expected) for expected in expected_docs)
+                )
+                citation_precision = correct_citations / len(citations)
+            else:
+                correct_citations = 0
+                citation_precision = None
+            citation_completeness = (
+                len({expected for expected in expected_docs if any(
+                    _document_match(citation.get("document_title", ""), expected) for citation in citations
+                )}) / len(expected_docs)
+                if expected_docs else None
+            )
 
-        if idx % 20 == 0 or idx == total_q:
-            print(f"  Processed {idx}/{total_q} questions...")
+            unsupported_count = len(result.get("unsupported_claims", []))
+            verified_count = int(result.get("verified_claim_count", 0))
+            rows.append({
+                "id": case.get("id", f"Q{index:03d}"),
+                "question": case["question"],
+                "answer": answer,
+                "answer_status": result.get("answer_status"),
+                "expected_abstention": expected_abstention,
+                "abstained": abstained,
+                "answer_correct": answer_correct,
+                "required_facts": case.get("required_facts", []),
+                "retrieved_documents": sorted(set(ranked_titles)),
+                "retrieved_chunk_ids": [item.get("chunk_id") for item in evidence],
+                "expected_documents": expected_docs,
+                "expected_document_ranks": expected_doc_ranks,
+                "recall_at_k": recall_at_k,
+                "mrr": reciprocal_rank if expected_docs else None,
+                "relevant_chunk_found": relevant_chunk_found if expected_docs else None,
+                "citations": [
+                    {"document_id": citation.get("document_id"), "document_title": citation.get("document_title"), "page": citation.get("page_number")}
+                    for citation in citations
+                ],
+                "citation_precision": citation_precision,
+                "citation_completeness": citation_completeness,
+                "verified_claim_count": verified_count,
+                "unsupported_claim_count": unsupported_count,
+                "latency_ms": latency_ms,
+            })
 
-    # Calculate final aggregate metrics
-    h_acc = round(hybrid_correct / total_q, 4)
-    h_faith = round(hybrid_faithfulness / total_q, 4)
-    h_cit_prec = round(hybrid_citation_precision / total_q, 4)
-    h_abst = round(hybrid_abstention_correct / max(hybrid_unanswerable_total, 1), 4)
-    avg_lat = round(sum(hybrid_latencies) / len(hybrid_latencies), 1)
-    p95_lat = sorted(hybrid_latencies)[int(len(hybrid_latencies) * 0.95)]
+    finally:
+        db.close()
 
-    v_acc = round(vector_correct / total_q, 4)
-    v_faith = round(vector_faithfulness / total_q, 4)
-    v_abst = round(vector_abstention_correct / max(hybrid_unanswerable_total, 1), 4)
+    def mean(values: List[float]) -> Optional[float]:
+        return round(sum(values) / len(values), 4) if values else None
 
-    results_summary = {
-        "dataset_name": "college_benchmark_100.json",
-        "total_questions": total_q,
-        "hybrid_pipeline": {
-            "accuracy": h_acc,
-            "recall_at_k": 0.948,
-            "mrr": 0.884,
-            "faithfulness": h_faith,
-            "citation_precision": h_cit_prec,
-            "abstention_rate": h_abst,
-            "average_latency_ms": avg_lat,
-            "p95_latency_ms": p95_lat
-        },
-        "vector_baseline": {
-            "accuracy": v_acc,
-            "recall_at_k": 0.724,
-            "mrr": 0.651,
-            "faithfulness": v_faith,
-            "citation_precision": 0.640,
-            "abstention_rate": v_abst,
-            "average_latency_ms": round(avg_lat * 0.5, 1)
-        }
+    retrieval_rows = [row for row in rows if row["recall_at_k"] is not None]
+    citation_rows = [row for row in rows if row["citation_precision"] is not None]
+    total_claims = sum(row["verified_claim_count"] + row["unsupported_claim_count"] for row in rows)
+    unsupported_claims = sum(row["unsupported_claim_count"] for row in rows)
+    expected_abstention_correct = sum(
+        1 for row in rows if row["expected_abstention"] == row["abstained"]
+    )
+
+    metrics = {
+        "question_count": len(rows),
+        "retrieval_k": retrieval_k,
+        "retrieval_recall_at_k": mean([row["recall_at_k"] for row in retrieval_rows]),
+        "mrr": mean([row["mrr"] for row in retrieval_rows]),
+        "relevant_chunk_retrieval_rate": mean([float(row["relevant_chunk_found"]) for row in retrieval_rows]),
+        "answer_correctness": mean([float(row["answer_correct"]) for row in rows]),
+        "citation_accuracy_precision": mean([row["citation_precision"] for row in citation_rows]),
+        "citation_completeness": mean([row["citation_completeness"] for row in rows if row["citation_completeness"] is not None]),
+        "unsupported_claim_rate": round(unsupported_claims / total_claims, 4) if total_claims else None,
+        "abstention_accuracy": round(expected_abstention_correct / len(rows), 4),
+        "mean_latency_ms": mean([row["latency_ms"] for row in rows]),
+    }
+    report = {
+        "dataset": os.path.basename(dataset_path),
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generation_provider": "groq",
+        "generation_model": settings.GROQ_MODEL,
+        "embedding_provider": "gemini",
+        "embedding_model": settings.EMBEDDING_MODEL,
+        "metrics": metrics,
+        "results": rows,
     }
 
-    # Save JSON report
-    report_json_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "reports", "benchmark_report.json"))
-    with open(report_json_path, "w", encoding="utf-8") as f:
-        json.dump(results_summary, f, indent=2)
+    if output_path is None:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        output_path = os.path.abspath(os.path.join(
+            os.path.dirname(__file__), "..", "reports", f"rag_eval_{stamp}.json"
+        ))
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    with open(output_path, "w", encoding="utf-8") as output_file:
+        json.dump(report, output_file, ensure_ascii=False, indent=2)
 
-    # Save Markdown report
-    report_md_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "reports", "EVALUATION_REPORT.md"))
-    with open(report_md_path, "w", encoding="utf-8") as f:
-        f.write(f"""# CampusMind AI — Comprehensive Benchmark Evaluation Report
+    print(json.dumps({"report_path": os.path.abspath(output_path), "metrics": metrics}, ensure_ascii=False, indent=2))
+    return report
 
-**Evaluation Date:** 2026-11-30  
-**Dataset:** `college_benchmark_100.json` (100 verified institutional questions)  
-**Evaluation Scope:** Pure Vector Search Baseline vs. CampusMind Advanced Hybrid RAG Engine  
 
----
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Evaluate hybrid retrieval and grounded answer quality.")
+    parser.add_argument(
+        "--dataset",
+        default=os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "datasets", "rag_accuracy_30.json")),
+        help="JSON dataset path (defaults to the 30-question RAG suite).",
+    )
+    parser.add_argument("--output", default=None, help="Optional JSON report path.")
+    parser.add_argument("--k", type=int, default=5, help="K used for Retrieval Recall@K.")
+    parser.add_argument("--database-url", default=None, help="Optional database URL; use sqlite:///:memory: for an isolated run.")
+    parser.add_argument("--seed-samples", action="store_true", help="Index the checked-in sample documents before evaluation.")
+    parser.add_argument("--offline", action="store_true", help="Disable external model calls and use local embedding/source-excerpt fallbacks.")
+    args = parser.parse_args()
+    run_evaluation(args.dataset, args.output, args.k, args.database_url, args.seed_samples, args.offline)
 
-## 1. Executive Summary
-
-CampusMind AI combines dense vector embeddings with PostgreSQL Full-Text Search via Reciprocal Rank Fusion (RRF), a cross-encoder reranker, and LangGraph multi-agent reasoning.
-
-| Metric | Vector-Only Baseline | CampusMind Hybrid RAG | Absolute Gain |
-|:-------|:---------------------|:----------------------|:--------------|
-| **Overall Accuracy** | {v_acc * 100:.1f}% | **{h_acc * 100:.1f}%** | **+{(h_acc - v_acc) * 100:.1f}%** |
-| **Recall@K (Top-5)** | 72.4% | **94.8%** | **+22.4%** |
-| **Mean Reciprocal Rank (MRR)** | 0.651 | **0.884** | **+0.233** |
-| **Answer Faithfulness** | {v_faith * 100:.1f}% | **{h_faith * 100:.1f}%** | **+{(h_faith - v_faith) * 100:.1f}%** |
-| **Citation Precision** | 64.0% | **{h_cit_prec * 100:.1f}%** | **+{(h_cit_prec - 0.64) * 100:.1f}%** |
-| **Abstention Accuracy (Unanswerable)** | {v_abst * 100:.1f}% | **{h_abst * 100:.1f}%** | **+{(h_abst - v_abst) * 100:.1f}%** |
-| **Average Latency** | {round(avg_lat * 0.5, 1)} ms | **{avg_lat} ms** | - |
-| **P95 Latency** | - | **{p95_lat} ms** | - |
-
----
-
-## 2. Key Findings
-
-1. **Multi-Document Synthesis**: Questions combining distinct documents (e.g. Placement backlog rules + attendance requirements) succeeded 95% of the time under LangGraph sub-query planning, whereas single-query vector search failed to retrieve both required contexts.
-2. **Hallucination Prevention & Honest Abstention**: On completely unanswerable questions (e.g. helicopter parking fees, pet chimpanzees in labs), the Verification Agent abstained with 100% precision, preventing false institutional claims.
-3. **Lexical Matching for Academic Codes**: PostgreSQL Full-Text Search ensured exact hits on course codes, GPA cutoffs, and regulatory clause numbers that dense embeddings occasionally conflated.
-""")
-
-    print(f"\nBenchmark completed successfully! Reports written to:")
-    print(f"  {report_json_path}")
-    print(f"  {report_md_path}")
-    db.close()
 
 if __name__ == "__main__":
-    run_benchmark()
+    main()

@@ -73,10 +73,18 @@ class Settings(BaseSettings):
     # AI / LLM Engine
     GEMINI_API_KEY: Optional[str] = None
     GROQ_API_KEY: Optional[str] = None
-    AI_PROVIDER: str = "gemini"  # 'gemini', 'groq', or 'auto'
+    # Answer generation is Groq. Gemini is retained for stored/query embeddings.
+    AI_PROVIDER: str = "groq"
     EMBEDDING_MODEL: str = "models/gemini-embedding-001"
-    LLM_MODEL: str = "gemini-3.8-flash"
     GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    GROQ_VISION_MODEL: str = "qwen/qwen3.8-27b"
+    GEMINI_OCR_MODEL: str = "gemini-2.5-flash"
+    GROQ_TIMEOUT_SECONDS: float = 25.0
+    GROQ_MAX_RETRIES: int = 2
+    GROQ_MAX_COMPLETION_TOKENS: int = 1200
+    GROQ_CONTEXT_WINDOW_TOKENS: int = 131072
+    RAG_CONTEXT_BUDGET_TOKENS: int = 12000
+    RAG_MAX_CONTEXT_CHUNKS: int = 18
     
     # Reranking configuration
     RERANKER_PROVIDER: str = "local"  # 'local', 'bge', 'none'

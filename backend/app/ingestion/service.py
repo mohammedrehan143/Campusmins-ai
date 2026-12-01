@@ -23,6 +23,38 @@ class IngestionService:
         return sha256.hexdigest()
 
     @staticmethod
+    def _validate_extraction(pages, chunks, document_title: str) -> int:
+        if not pages:
+            raise ValueError("No pages were extracted from the document.")
+
+        extracted_chars = sum(len((page.text or "").strip()) for page in pages)
+        if extracted_chars == 0:
+            raise ValueError("No readable text extracted from document (empty or unreadable scan).")
+
+        all_text = "\n".join(page.text or "" for page in pages)
+        replacement_count = all_text.count("\ufffd")
+        if "\x00" in all_text or replacement_count > max(5, int(extracted_chars * 0.05)):
+            raise ValueError(
+                f"Extracted text appears corrupted ({replacement_count} replacement characters). "
+                "Please inspect the source document or OCR output."
+            )
+
+        # Ensure every non-empty extracted line remains represented in a chunk.
+        def normalize(value: str) -> str:
+            return " ".join((value or "").split()).casefold()
+
+        for page in pages:
+            page_chunks = [chunk.content for chunk in chunks if chunk.page_number == page.page_number]
+            chunk_text = normalize("\n".join(page_chunks))
+            for line in (page.text or "").splitlines():
+                expected = normalize(line)
+                if expected and expected not in chunk_text:
+                    raise RuntimeError(
+                        f"Chunk coverage check failed for document '{document_title}', page {page.page_number}."
+                    )
+        return extracted_chars
+
+    @staticmethod
     def process_document(
         db: Session,
         document_id: str,
@@ -69,10 +101,15 @@ class IngestionService:
                 on_ocr_start=lambda: notify("ocr"),
             )
             doc.page_count = len(pages)
-
             extracted_chars = sum(len((p.text or "").strip()) for p in pages)
-            if extracted_chars == 0:
-                raise ValueError("No readable text extracted from document (empty or unreadable scan).")
+            ocr_pages = sum(1 for page in pages if page.used_ocr)
+            logger.info(
+                "[INGESTION] Extracted document_id=%s pages=%s chars=%s ocr_pages=%s",
+                doc.id,
+                len(pages),
+                extracted_chars,
+                ocr_pages,
+            )
 
             # 2. Structure-aware chunking
             notify("chunking")
@@ -80,6 +117,16 @@ class IngestionService:
             raw_chunks = chunker.chunk_document(pages)
             if not raw_chunks:
                 raise ValueError("Document yielded zero text chunks after extraction.")
+            IngestionService._validate_extraction(pages, raw_chunks, doc.title)
+
+            # Keep document provenance available to retrieval without changing the schema.
+            for raw_chunk in raw_chunks:
+                raw_chunk.metadata.update({
+                    "document_id": str(doc.id),
+                    "document_title": doc.title,
+                    "filename": doc.filename,
+                    "file_type": doc.file_type,
+                })
 
             # 3. Embedding generation
             notify("embedding_generation")
@@ -130,7 +177,11 @@ class IngestionService:
             db.refresh(doc)
             notify("completed")
             logger.info(
-                f"Indexed document '{doc.title}' ({doc.id}): {doc.page_count} page(s), {persisted_count} chunk(s)."
+                "[INGESTION] Indexed document_id=%s title=%r pages=%s chunks=%s",
+                doc.id,
+                doc.title,
+                doc.page_count,
+                persisted_count,
             )
             return doc
 

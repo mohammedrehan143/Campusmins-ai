@@ -24,6 +24,17 @@ class QueryUnderstandingAgent:
         "notice": "circulars"
     }
 
+    ACADEMIC_CATEGORIES.update({
+        "hostel": "campus_life",
+        "library": "student_services",
+        "portal": "student_services",
+        "bonafide": "student_services",
+        "certificate": "student_services",
+        "emergency": "student_services",
+        "milestone": "academic_calendar",
+        "semester": "academic_calendar",
+    })
+
     @classmethod
     def execute(cls, state: AgentState) -> Dict[str, Any]:
         query = state["query"].strip()
@@ -39,8 +50,8 @@ class QueryUnderstandingAgent:
                     matched_categories.append(cat)
 
         # Detect numbers, percentages, CGPA
-        percentages = re.findall(r"\b\d+%\b", query)
-        numbers = re.findall(r"\b\d+\s+(?:backlog|backlogs|credits|semester|year)\b", query_lower)
+        percentages = re.findall(r"(?<!\w)\d+(?:\.\d+)?\s*%", query)
+        numbers = re.findall(r"\b\d+\s+(?:backlog|backlogs|credits|semester|year|classes|courses)\b", query_lower)
         entities.extend(percentages)
         entities.extend(numbers)
 

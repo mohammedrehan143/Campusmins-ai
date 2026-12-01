@@ -20,9 +20,11 @@ def health_check(db: Session = Depends(get_db)):
         "version": settings.VERSION,
         "environment": settings.ENVIRONMENT,
         "database": db_status,
-        "ai_provider": settings.AI_PROVIDER,
+        "ai_provider": "groq",
         "embedding_model": settings.EMBEDDING_MODEL,
-        "llm_model": settings.LLM_MODEL,
+        "embedding_provider": "gemini",
+        "llm_model": settings.GROQ_MODEL,
         "groq_model": settings.GROQ_MODEL,
         "groq_configured": bool(settings.GROQ_API_KEY and settings.GROQ_API_KEY != "your_groq_api_key_here"),
+        "gemini_embeddings_configured": bool(settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "your_gemini_api_key_here"),
     }

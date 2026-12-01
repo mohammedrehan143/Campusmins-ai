@@ -11,10 +11,14 @@ _OCR_ENGINE = None
 
 
 def _get_ocr_engine():
-    """Lazily initializes and caches the RapidOCR ONNX engine."""
+    """Lazily initializes and caches the supported RapidOCR engine."""
     global _OCR_ENGINE
     if _OCR_ENGINE is None:
-        from rapidocr_onnxruntime import RapidOCR
+        try:
+            from rapidocr import RapidOCR
+        except ImportError:
+            # Backward compatibility for environments that still have the retiring package.
+            from rapidocr_onnxruntime import RapidOCR
         _OCR_ENGINE = RapidOCR()
     return _OCR_ENGINE
 
@@ -26,6 +30,11 @@ def _group_ocr_lines(raw_result) -> str:
     """
     if not raw_result:
         return ""
+    if hasattr(raw_result, "boxes") and hasattr(raw_result, "txts"):
+        raw_result = list(zip(raw_result.boxes, raw_result.txts))
+    elif isinstance(raw_result, tuple) and len(raw_result) == 2 and isinstance(raw_result[0], (list, tuple)):
+        raw_result = raw_result[0]
+
     rows = []
     for item in raw_result:
         if len(item) < 2:
@@ -62,7 +71,7 @@ def _ocr_with_groq(png_bytes: bytes) -> str:
                     "Content-Type": "application/json",
                 },
                 json={
-                    "model": "meta-llama/llama-4-scout-17b-16e-instruct",
+                    "model": settings.GROQ_VISION_MODEL,
                     "messages": [
                         {
                             "role": "user",
@@ -79,15 +88,20 @@ def _ocr_with_groq(png_bytes: bytes) -> str:
                         }
                     ],
                     "temperature": 0.0,
-                    "max_tokens": 1500,
+                    "max_completion_tokens": 4096,
                 },
             )
             if res.status_code == 200:
-                choices = res.json().get("choices") or []
+                payload = res.json()
+                choices = payload.get("choices") or []
                 if choices:
-                    return (choices[0].get("message", {}).get("content") or "").strip()
+                    choice = choices[0]
+                    if choice.get("finish_reason") == "length":
+                        logger.warning("[INGESTION] Groq OCR reached its output limit; page OCR may be incomplete")
+                    return (choice.get("message", {}).get("content") or "").strip()
+            logger.warning("[INGESTION] Groq OCR returned status %s", res.status_code)
     except Exception as e:
-        logger.warning(f"Groq Vision OCR failed: {e}")
+        logger.warning("[INGESTION] Groq Vision OCR failed (%s)", type(e).__name__)
     return ""
 
 
@@ -97,7 +111,11 @@ def _ocr_png_bytes(png_bytes: bytes) -> str:
     try:
         with _OCR_LOCK:
             engine = _get_ocr_engine()
-            result, _ = engine(png_bytes)
+            result = engine(png_bytes)
+            # Older RapidOCR releases return (lines, elapsed); current releases
+            # return a RapidOCROutput object with aligned boxes and text fields.
+            if isinstance(result, tuple) and len(result) == 2:
+                result = result[0]
         text = _group_ocr_lines(result)
     except ImportError:
         pass
@@ -117,7 +135,7 @@ def _ocr_png_bytes(png_bytes: bytes) -> str:
         try:
             import google.generativeai as genai
             genai.configure(api_key=settings.GEMINI_API_KEY)
-            model = genai.GenerativeModel(settings.LLM_MODEL)
+            model = genai.GenerativeModel(settings.GEMINI_OCR_MODEL)
             resp = model.generate_content([
                 "Perform verbatim OCR on this scanned document. Preserve all labels, numbers, currency amounts, dates, certificate numbers, and issuing authorities. Do not invent or omit text.",
                 {"mime_type": "image/png", "data": png_bytes},
@@ -126,7 +144,7 @@ def _ocr_png_bytes(png_bytes: bytes) -> str:
             if len(vision_text) > len(text.strip()):
                 return vision_text
         except Exception as e:
-            logger.warning(f"Gemini Vision OCR fallback skipped/failed: {e}")
+            logger.warning("[INGESTION] Gemini Vision OCR fallback failed (%s)", type(e).__name__)
 
     return text.strip()
 
@@ -193,7 +211,24 @@ class DocumentParser:
                         text = f"{text}\n{ocr_text}".strip() if text else ocr_text
                         used_ocr = True
 
-                pages.append(ParsedPage(page_number=page_idx + 1, text=text, used_ocr=used_ocr))
+                tables = []
+                try:
+                    table_finder = page.find_tables()
+                    for table in getattr(table_finder, "tables", []) or []:
+                        rows = table.extract() or []
+                        normalized_rows = [
+                            [str(cell).strip() if cell is not None else "" for cell in row]
+                            for row in rows
+                        ]
+                        if any(any(cell for cell in row) for row in normalized_rows):
+                            tables.append(normalized_rows)
+                    table_text = DocumentParser._format_tables(tables)
+                    if table_text and table_text.casefold() not in text.casefold():
+                        text = f"{text}\n\n{table_text}".strip()
+                except Exception as e:
+                    logger.debug("[INGESTION] PDF table extraction skipped page=%s error_type=%s", page_idx + 1, type(e).__name__)
+
+                pages.append(ParsedPage(page_number=page_idx + 1, text=text, tables=tables, used_ocr=used_ocr))
         except Exception as e:
             logger.error(f"Error parsing PDF {file_path}: {type(e).__name__}: {e}")
             raise
@@ -201,6 +236,15 @@ class DocumentParser:
             if doc is not None:
                 doc.close()
         return pages
+
+    @staticmethod
+    def _format_tables(tables: List[List[List[str]]]) -> str:
+        blocks = []
+        for table_index, rows in enumerate(tables, start=1):
+            lines = [f"Table {table_index}:"]
+            lines.extend(" | ".join(row) for row in rows if any(row))
+            blocks.append("\n".join(lines))
+        return "\n\n".join(blocks)
 
     @staticmethod
     def _parse_docx(file_path: str) -> List[ParsedPage]:
@@ -211,11 +255,15 @@ class DocumentParser:
             if p.text.strip():
                 paragraphs_text.append(p.text.strip())
 
-        for table in doc.tables:
+        for table_index, table in enumerate(doc.tables, start=1):
+            table_rows = []
             for row in table.rows:
-                row_text = " | ".join([cell.text.strip() for cell in row.cells if cell.text.strip()])
-                if row_text:
-                    paragraphs_text.append(f"| {row_text} |")
+                # Retain empty cells so columns and values remain aligned.
+                cells = [cell.text.strip().replace("\n", " / ") for cell in row.cells]
+                if any(cells):
+                    table_rows.append(cells)
+            if table_rows:
+                paragraphs_text.append(DocumentParser._format_tables([table_rows]).replace("Table 1:", f"Table {table_index}:"))
 
         full_text = "\n\n".join(paragraphs_text)
         chunks = full_text.split("\n\n")
@@ -261,8 +309,9 @@ class DocumentParser:
             reader = csv.reader(f)
             lines = []
             for row in reader:
-                if row:
-                    lines.append(" | ".join([col.strip() for col in row if col.strip()]))
+                if row and any(col.strip() for col in row):
+                    # Keep blank fields to avoid shifting values into the wrong column.
+                    lines.append(" | ".join(col.strip() for col in row))
             return [ParsedPage(page_number=1, text="\n".join(lines))]
 
     @staticmethod

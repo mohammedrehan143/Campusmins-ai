@@ -31,12 +31,24 @@ services:
       - key: GROQ_API_KEY
         sync: false
       - key: AI_PROVIDER
-        value: gemini
+        value: groq
       - key: EMBEDDING_MODEL
         value: models/gemini-embedding-001
-      - key: LLM_MODEL
-        value: gemini-3.8-flash
       - key: GROQ_MODEL
         value: llama-3.3-70b-versatile
+      - key: GROQ_VISION_MODEL
+        value: qwen/qwen3.8-27b
+      - key: GROQ_TIMEOUT_SECONDS
+        value: 25
+      - key: GROQ_MAX_RETRIES
+        value: 2
+      - key: GROQ_MAX_COMPLETION_TOKENS
+        value: 1200
+      - key: GROQ_CONTEXT_WINDOW_TOKENS
+        value: 131072
+      - key: RAG_CONTEXT_BUDGET_TOKENS
+        value: 12000
+      - key: RAG_MAX_CONTEXT_CHUNKS
+        value: 18
       - key: RERANKER_PROVIDER
         value: local
