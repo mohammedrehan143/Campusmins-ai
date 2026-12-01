@@ -32,6 +32,7 @@ class Profile(Base):
     role = Column(String(50), nullable=False, default="student")  # student, faculty, department_admin, super_admin
     department_id = Column(String(36), ForeignKey("departments.id", ondelete="SET NULL"), nullable=True)
     avatar_url = Column(Text, nullable=True)
+    hashed_password = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

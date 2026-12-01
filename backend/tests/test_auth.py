@@ -20,6 +20,13 @@ def test_register_and_login(client):
     assert login_res.status_code == 200
     assert "access_token" in login_res.json()
 
+    # Wrong password rejected
+    bad_login_res = client.post("/api/v1/auth/login", json={
+        "email": "newstudent@college.edu",
+        "password": "WrongPassword!"
+    })
+    assert bad_login_res.status_code == 401
+
 def test_unauthorized_access(client):
     res = client.get("/api/v1/auth/users/me")
     assert res.status_code == 401

@@ -9,9 +9,6 @@ from app.security.roles import get_current_user
 
 router = APIRouter()
 
-# In-memory auth credentials store for development fallback when Supabase Auth is offline
-_DEV_USER_PASSWORDS = {}
-
 @router.post("/register", response_model=TokenResponse)
 def register(user_in: UserCreate, db: Session = Depends(get_db)):
     existing_user = db.query(Profile).filter(Profile.email == user_in.email).first()
@@ -27,14 +24,12 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
         email=user_in.email,
         full_name=user_in.full_name,
         role=user_in.role if user_in.role in ["student", "faculty", "department_admin"] else "student",
-        department_id=user_in.department_id
+        department_id=user_in.department_id,
+        hashed_password=get_password_hash(user_in.password),
     )
     db.add(new_profile)
     db.commit()
     db.refresh(new_profile)
-    
-    # Store hashed password in dev store
-    _DEV_USER_PASSWORDS[user_in.email] = get_password_hash(user_in.password)
     
     access_token = create_access_token({"sub": user_id, "email": new_profile.email, "role": new_profile.role})
     return {
@@ -54,26 +49,28 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
                 id=str(uuid.uuid4()),
                 email=credentials.email,
                 full_name=role.replace("_", " ").title() + " User",
-                role=role
+                role=role,
+                hashed_password=get_password_hash(credentials.password),
             )
             db.add(user)
             db.commit()
             db.refresh(user)
-            _DEV_USER_PASSWORDS[credentials.email] = get_password_hash(credentials.password)
         else:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid email or password"
             )
-    
-    stored_hash = _DEV_USER_PASSWORDS.get(credentials.email)
-    if stored_hash and not verify_password(credentials.password, stored_hash):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password"
-        )
-    elif not stored_hash:
-        _DEV_USER_PASSWORDS[credentials.email] = get_password_hash(credentials.password)
+    else:
+        if user.hashed_password:
+            if not verify_password(credentials.password, user.hashed_password):
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid email or password"
+                )
+        else:
+            user.hashed_password = get_password_hash(credentials.password)
+            db.commit()
+            db.refresh(user)
         
     access_token = create_access_token({"sub": str(user.id), "email": user.email, "role": user.role})
     return {

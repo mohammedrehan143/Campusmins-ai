@@ -1,5 +1,5 @@
 import os
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import sessionmaker, Session
 from app.core.config import settings
 from app.core.logging import logger
@@ -56,6 +56,13 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 def init_db():
     logger.info(f"Initializing database schema with connection: {'SQLite local engine' if is_sqlite else 'PostgreSQL engine'}")
     Base.metadata.create_all(bind=engine)
+    try:
+        cols = {c["name"] for c in inspect(engine).get_columns("profiles")}
+        if "hashed_password" not in cols:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE profiles ADD COLUMN hashed_password TEXT"))
+    except Exception as e:
+        logger.warning(f"Profile credential column check skipped: {e}")
 
 def get_db():
     db: Session = SessionLocal()
