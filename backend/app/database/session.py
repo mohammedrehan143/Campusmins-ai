@@ -55,30 +55,19 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 def init_db():
     logger.info(f"Initializing database schema with connection: {'SQLite local engine' if is_sqlite else 'PostgreSQL engine'}")
-    Base.metadata.create_all(bind=engine)
-    try:
-        cols = {c["name"] for c in inspect(engine).get_columns("profiles")}
-        if "hashed_password" not in cols:
-            with engine.begin() as conn:
-                conn.execute(text("ALTER TABLE profiles ADD COLUMN hashed_password TEXT"))
-    except Exception as e:
-        logger.warning(f"Profile credential column check skipped: {e}")
-
-    try:
-        doc_cols = {c["name"] for c in inspect(engine).get_columns("documents")}
-        with engine.begin() as conn:
-            if "last_processed_page" not in doc_cols:
-                conn.execute(text("ALTER TABLE documents ADD COLUMN last_processed_page INTEGER DEFAULT 0"))
-            if "retry_count" not in doc_cols:
-                conn.execute(text("ALTER TABLE documents ADD COLUMN retry_count INTEGER DEFAULT 0"))
-            if not is_sqlite:
-                conn.execute(text("ALTER TABLE documents DROP CONSTRAINT IF EXISTS documents_processing_status_check"))
-                conn.execute(text(
-                    "ALTER TABLE documents ADD CONSTRAINT documents_processing_status_check "
-                    "CHECK (processing_status IN ('uploaded', 'processing', 'retryable', 'indexed', 'failed'))"
-                ))
-    except Exception as e:
-        logger.warning(f"Document checkpoint column check skipped: {e}")
+    if is_sqlite:
+        Base.metadata.create_all(bind=engine)
+        try:
+            cols = {c["name"] for c in inspect(engine).get_columns("profiles")}
+            if "hashed_password" not in cols:
+                with engine.begin() as conn:
+                    conn.execute(text("ALTER TABLE profiles ADD COLUMN hashed_password TEXT"))
+        except Exception as e:
+            logger.warning(f"Profile credential column check skipped: {e}")
+    else:
+        # Schema migrations must be applied by the table owner; never run DDL/ALTER TABLE with the app role.
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
 
 def get_db():
     db: Session = SessionLocal()

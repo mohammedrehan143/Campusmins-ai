@@ -18,10 +18,17 @@ _OCR_ENGINE = None
 class OCRProviderError(RuntimeError):
     """Raised when OCR is required for a scanned page and all configured providers fail."""
 
-    def __init__(self, message: str, retryable: bool = True, provider: str = "none"):
+    def __init__(
+        self,
+        message: str,
+        retryable: bool = True,
+        provider: str = "none",
+        retry_after_seconds: Optional[float] = None,
+    ):
         super().__init__(message)
         self.retryable = retryable
         self.provider = provider
+        self.retry_after_seconds = retry_after_seconds
 
 
 def _get_ocr_engine():
@@ -74,12 +81,24 @@ def _group_ocr_lines(raw_result) -> str:
 def _parse_retry_after(header_value: Optional[str]) -> Optional[float]:
     if not header_value:
         return None
+    raw = str(header_value).strip()
     try:
-        seconds = float(header_value.strip())
+        seconds = float(raw)
         if seconds > 0:
-            max_backoff = float(getattr(settings, "GROQ_MAX_BACKOFF", settings.GROQ_OCR_MAX_DELAY_SECONDS))
-            return min(seconds, max_backoff)
+            return min(seconds, 3600.0)
+        return None
     except (TypeError, ValueError):
+        pass
+    try:
+        from datetime import datetime, timezone
+        from email.utils import parsedate_to_datetime
+        dt = parsedate_to_datetime(raw)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        delta = (dt - datetime.now(timezone.utc)).total_seconds()
+        if delta > 0:
+            return min(delta, 3600.0)
+    except Exception:
         return None
     return None
 
@@ -109,10 +128,34 @@ def _prepare_ocr_image(png_bytes: bytes) -> Tuple[bytes, str]:
         return png_bytes, "image/png"
 
 
-def _ocr_with_groq(png_bytes: bytes) -> Tuple[str, int, Optional[str]]:
+def _is_quota_exhausted_response(res) -> bool:
+    """Distinguish permanent/daily account quota exhaustion from temporary 429 rate limits."""
+    try:
+        body = (getattr(res, "text", None) or "").casefold()
+    except Exception:
+        return False
+    return any(
+        marker in body
+        for marker in ("insufficient_quota", "tokens per day", "tpd", "daily limit", "billing", "quota exceeded")
+    )
+
+
+def _sleep_with_cancel(delay: float, cancel_event: Optional[threading.Event]) -> bool:
+    """Sleep for `delay` seconds; returns False if cancelled early."""
+    if cancel_event is None:
+        time.sleep(delay)
+        return True
+    return not cancel_event.wait(timeout=delay)
+
+
+def _ocr_with_groq(
+    png_bytes: bytes,
+    cancel_event: Optional[threading.Event] = None,
+) -> Tuple[str, int, Optional[str]]:
     """
     Uses Groq Vision API via the shared GroqRateLimiter with bounded exponential
-    backoff, jitter, and Retry-After handling.
+    backoff, jitter, and Retry-After handling. Defers long cooldowns without blocking
+    the worker thread.
     Returns (extracted_text, retries_used, error_reason).
     """
     if not settings.GROQ_API_KEY or settings.GROQ_API_KEY == "your_groq_api_key_here":
@@ -125,15 +168,29 @@ def _ocr_with_groq(png_bytes: bytes) -> Tuple[str, int, Optional[str]]:
     max_retries = max(0, int(getattr(settings, "GROQ_MAX_RETRIES", settings.GROQ_OCR_MAX_RETRIES)))
     initial_backoff = max(0.5, float(getattr(settings, "GROQ_INITIAL_BACKOFF", settings.GROQ_OCR_BASE_DELAY_SECONDS)))
     max_backoff = max(initial_backoff, float(getattr(settings, "GROQ_MAX_BACKOFF", settings.GROQ_OCR_MAX_DELAY_SECONDS)))
+    long_cooldown = max(1.0, float(getattr(settings, "GROQ_LONG_COOLDOWN_THRESHOLD_SECONDS", 10.0)))
     timeout = float(settings.GROQ_OCR_TIMEOUT_SECONDS)
 
     last_error = "unknown"
     retries_used = 0
+    consecutive_429 = 0
+
+    active_cooldown = groq_rate_limiter.remaining_cooldown()
+    if active_cooldown >= long_cooldown:
+        logger.warning(
+            "[OCR] provider=groq active_cooldown remaining_s=%.2f (deferring job without blocking)",
+            active_cooldown,
+        )
+        return "", retries_used, f"deferred:{active_cooldown:.2f}"
 
     with httpx.Client(timeout=timeout) as client:
         for attempt in range(max_retries + 1):
+            if cancel_event and cancel_event.is_set():
+                return "", retries_used, "cancelled"
             try:
-                with groq_rate_limiter.slot():
+                with groq_rate_limiter.slot(cancel_event=cancel_event):
+                    if cancel_event and cancel_event.is_set():
+                        return "", retries_used, "cancelled"
                     res = client.post(
                         "https://api.groq.com/openai/v1/chat/completions",
                         headers={
@@ -163,6 +220,7 @@ def _ocr_with_groq(png_bytes: bytes) -> Tuple[str, int, Optional[str]]:
                     )
 
                 if res.status_code == 200:
+                    groq_rate_limiter.record_success()
                     payload = res.json()
                     choices = payload.get("choices") or []
                     if choices:
@@ -180,20 +238,47 @@ def _ocr_with_groq(png_bytes: bytes) -> Tuple[str, int, Optional[str]]:
                     )
                     break
 
+                if res.status_code == 429 and _is_quota_exhausted_response(res):
+                    last_error = "quota_exhausted"
+                    logger.error("[OCR] provider=groq quota_exhausted status=429 (not retrying)")
+                    break
+
                 if res.status_code in (429, 500, 502, 503, 504):
                     last_error = f"http_{res.status_code}"
-                    if attempt < max_retries:
-                        retry_after = _parse_retry_after(res.headers.get("Retry-After")) if res.status_code == 429 else None
-                        used_retry_after = retry_after is not None
-                        if used_retry_after:
-                            delay = max(0.5, retry_after)
-                        else:
-                            delay = min(
-                                max_backoff,
-                                initial_backoff * (2 ** attempt) + random.uniform(0.5, 0.5 * initial_backoff + 0.5),
-                            )
-                        retries_used += 1
+                    if res.status_code == 429:
+                        consecutive_429 += 1
+                    else:
+                        consecutive_429 = 0
+
+                    retry_after = _parse_retry_after(res.headers.get("Retry-After")) if res.status_code == 429 else None
+                    used_retry_after = retry_after is not None
+                    if used_retry_after:
+                        delay = max(0.5, retry_after)
+                    else:
+                        delay = min(
+                            max_backoff,
+                            initial_backoff * (2 ** attempt) + random.uniform(0.5, 0.5 * initial_backoff + 0.5),
+                        )
+
+                    if res.status_code == 429:
                         groq_rate_limiter.notify_rate_limit(delay)
+
+                    # Defer long cooldowns or repeated 429s instead of blocking the worker thread
+                    if res.status_code == 429 and (delay >= long_cooldown or consecutive_429 >= 2):
+                        defer_delay = max(delay, long_cooldown) if consecutive_429 >= 2 and delay < long_cooldown and max_backoff >= long_cooldown else delay
+                        if consecutive_429 >= 2 and defer_delay > delay:
+                            groq_rate_limiter.notify_rate_limit(defer_delay)
+                        logger.warning(
+                            "[OCR] provider=groq deferring status=429 consecutive_429=%s delay_s=%.2f used_retry_after=%s queue_length=%s",
+                            consecutive_429,
+                            defer_delay,
+                            used_retry_after,
+                            groq_rate_limiter.queue_length,
+                        )
+                        return "", retries_used, f"deferred:{defer_delay:.2f}"
+
+                    if attempt < max_retries:
+                        retries_used += 1
                         logger.warning(
                             "[OCR] provider=groq status=%s attempt=%s/%s delay_s=%.2f used_retry_after=%s queue_length=%s",
                             res.status_code,
@@ -203,7 +288,8 @@ def _ocr_with_groq(png_bytes: bytes) -> Tuple[str, int, Optional[str]]:
                             used_retry_after,
                             groq_rate_limiter.queue_length,
                         )
-                        time.sleep(delay)
+                        if not _sleep_with_cancel(delay, cancel_event):
+                            return "", retries_used, "cancelled"
                         continue
                     logger.warning(
                         "[OCR] provider=groq exhausted_retries status=%s retries=%s queue_length=%s",
@@ -233,10 +319,13 @@ def _ocr_with_groq(png_bytes: bytes) -> Tuple[str, int, Optional[str]]:
                         delay,
                         groq_rate_limiter.queue_length,
                     )
-                    time.sleep(delay)
+                    if not _sleep_with_cancel(delay, cancel_event):
+                        return "", retries_used, "cancelled"
                     continue
                 logger.warning("[OCR] provider=groq exhausted_retries error=%s retries=%s", last_error, retries_used)
                 break
+            except InterruptedError:
+                return "", retries_used, "cancelled"
             except Exception as exc:
                 last_error = type(exc).__name__
                 logger.warning("[OCR] provider=groq failed error=%s", last_error)
@@ -245,7 +334,10 @@ def _ocr_with_groq(png_bytes: bytes) -> Tuple[str, int, Optional[str]]:
     return "", retries_used, last_error
 
 
-def _ocr_png_bytes_with_meta(png_bytes: bytes) -> Tuple[str, str, int]:
+def _ocr_png_bytes_with_meta(
+    png_bytes: bytes,
+    cancel_event: Optional[threading.Event] = None,
+) -> Tuple[str, str, int]:
     """
     Runs optional local RapidOCR when enabled, then falls back to Groq/Gemini Vision OCR.
     Returns (text, provider_used, retries_used). Raises OCRProviderError if all configured
@@ -255,6 +347,8 @@ def _ocr_png_bytes_with_meta(png_bytes: bytes) -> Tuple[str, str, int]:
     provider_used = "none"
     total_retries = 0
     provider_errors: List[str] = []
+    deferred_delay: Optional[float] = None
+    quota_exhausted = False
 
     # Skip heavy local ONNX RapidOCR on memory-constrained Render instances to avoid 512MB OOM crashes.
     use_local_ocr = os.getenv("RENDER", "").lower() != "true" and os.getenv("ENABLE_LOCAL_OCR", "true").lower() != "false"
@@ -276,13 +370,24 @@ def _ocr_png_bytes_with_meta(png_bytes: bytes) -> Tuple[str, str, int]:
     else:
         logger.info("[OCR] Skipping local RapidOCR in cloud/low-memory runtime; using Vision OCR")
 
-    # Groq Vision OCR with bounded backoff
-    groq_text, groq_retries, groq_err = _ocr_with_groq(png_bytes)
+    # Groq Vision OCR with bounded backoff and long-cooldown deferral
+    groq_text, groq_retries, groq_err = _ocr_with_groq(png_bytes, cancel_event=cancel_event)
     total_retries += groq_retries
     if len(groq_text) >= 20:
         logger.info("[OCR] selected_provider=groq_vision retries=%s", total_retries)
         return groq_text, "groq_vision", total_retries
-    if groq_err and groq_err != "not_configured":
+    if groq_err == "cancelled":
+        raise InterruptedError("Ingestion worker cancelled during OCR.")
+    if groq_err == "quota_exhausted":
+        quota_exhausted = True
+        provider_errors.append("groq:quota_exhausted")
+    elif groq_err and groq_err.startswith("deferred:"):
+        try:
+            deferred_delay = float(groq_err.split(":", 1)[1])
+        except ValueError:
+            deferred_delay = 60.0
+        provider_errors.append("groq:429_deferred")
+    elif groq_err and groq_err != "not_configured":
         provider_errors.append(f"groq:{groq_err}")
 
     # Gemini Vision OCR fallback
@@ -306,6 +411,19 @@ def _ocr_png_bytes_with_meta(png_bytes: bytes) -> Tuple[str, str, int]:
             provider_errors.append(f"gemini:{type(e).__name__}")
 
     if not text.strip() and provider_errors:
+        if deferred_delay is not None:
+            raise OCRProviderError(
+                f"Groq rate-limited; retry scheduled after {deferred_delay:.1f}s ({', '.join(provider_errors)}).",
+                retryable=True,
+                provider=",".join(provider_errors),
+                retry_after_seconds=deferred_delay,
+            )
+        if quota_exhausted:
+            raise OCRProviderError(
+                f"OCR provider quota exhausted ({', '.join(provider_errors)}).",
+                retryable=False,
+                provider=",".join(provider_errors),
+            )
         raise OCRProviderError(
             f"All configured OCR providers failed ({', '.join(provider_errors)}).",
             retryable=True,
@@ -357,10 +475,16 @@ class DocumentParser:
         file_type: str,
         on_ocr_start: Optional[Callable[[], None]] = None,
         start_page: int = 1,
+        cancel_event: Optional[threading.Event] = None,
     ) -> Iterator[ParsedPage]:
         ext = file_type.lower().replace(".", "")
         if ext == "pdf":
-            yield from DocumentParser._iter_pdf(file_path, on_ocr_start=on_ocr_start, start_page=start_page)
+            yield from DocumentParser._iter_pdf(
+                file_path,
+                on_ocr_start=on_ocr_start,
+                start_page=start_page,
+                cancel_event=cancel_event,
+            )
             return
         elif ext in ["docx", "doc"]:
             pages = DocumentParser._parse_docx(file_path)
@@ -391,6 +515,7 @@ class DocumentParser:
         file_path: str,
         on_ocr_start: Optional[Callable[[], None]] = None,
         start_page: int = 1,
+        cancel_event: Optional[threading.Event] = None,
     ) -> Iterator[ParsedPage]:
         import pymupdf
         ocr_notified = False
@@ -405,6 +530,8 @@ class DocumentParser:
             base_dpi = 150 if os.getenv("RENDER", "").lower() == "true" else 220
 
             for page_idx in range(total_pages):
+                if cancel_event and cancel_event.is_set():
+                    raise InterruptedError("Ingestion worker cancelled before page extraction.")
                 page_number = page_idx + 1
                 if page_number < start_page:
                     continue
@@ -415,8 +542,8 @@ class DocumentParser:
                 ocr_provider = "none"
                 ocr_retries = 0
 
-                # Trigger OCR only when native PDF selectable text is absent/minimal
-                if len(text) < 30 and (len(page.get_images()) > 0 or len(page.get_drawings()) > 0 or len(text) == 0):
+                # Trigger OCR only when native PDF selectable text is absent/minimal and visual content exists
+                if len(text) < 30 and (len(page.get_images()) > 0 or len(page.get_drawings()) > 0):
                     if on_ocr_start and not ocr_notified:
                         on_ocr_start()
                         ocr_notified = True
@@ -431,7 +558,10 @@ class DocumentParser:
                     pix = page.get_pixmap(matrix=pymupdf.Matrix(target_scale, target_scale))
                     png_bytes = pix.tobytes("png")
                     del pix
-                    ocr_text, ocr_provider, ocr_retries = _ocr_png_bytes_with_meta(png_bytes)
+                    ocr_text, ocr_provider, ocr_retries = _ocr_png_bytes_with_meta(
+                        png_bytes,
+                        cancel_event=cancel_event,
+                    )
                     del png_bytes
                     if ocr_text:
                         text = f"{text}\n{ocr_text}".strip() if text else ocr_text

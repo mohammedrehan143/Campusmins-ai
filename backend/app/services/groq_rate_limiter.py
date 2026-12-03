@@ -30,6 +30,7 @@ class GroqRateLimiter:
         self._waiting = 0
         self._last_request_at = 0.0
         self._cooldown_until = 0.0
+        self._consecutive_429 = 0
 
     @property
     def max_concurrent(self) -> int:
@@ -79,23 +80,35 @@ class GroqRateLimiter:
             self._waiting = 0
             self._last_request_at = 0.0
             self._cooldown_until = 0.0
+            self._consecutive_429 = 0
             self._cond.notify_all()
+
+    def remaining_cooldown(self) -> float:
+        with self._cond:
+            return max(0.0, self._cooldown_until - time.monotonic())
+
+    def record_success(self) -> None:
+        with self._cond:
+            self._consecutive_429 = 0
 
     def notify_rate_limit(self, delay_seconds: float) -> None:
         """Broadcasts a rate-limit cooldown across all threads waiting on Groq."""
         if delay_seconds <= 0:
             return
         with self._cond:
+            self._consecutive_429 += 1
             target = time.monotonic() + float(delay_seconds)
             if target > self._cooldown_until:
                 self._cooldown_until = target
             self._cond.notify_all()
 
-    def acquire(self) -> None:
+    def acquire(self, cancel_event: Optional[threading.Event] = None) -> None:
         with self._cond:
             self._waiting += 1
             try:
                 while True:
+                    if cancel_event and cancel_event.is_set():
+                        raise InterruptedError("Cancelled while waiting for Groq rate limiter slot.")
                     now = time.monotonic()
                     ready_at = max(
                         self._last_request_at + self.min_interval_seconds if self._last_request_at > 0 else 0.0,
@@ -106,7 +119,7 @@ class GroqRateLimiter:
                         self._last_request_at = now
                         return
 
-                    wait_seconds = max(0.05, ready_at - now) if now < ready_at else 0.1
+                    wait_seconds = max(0.05, min(1.0, ready_at - now)) if now < ready_at else 0.1
                     if self._waiting > 1:
                         logger.debug(
                             "[GROQ_LIMITER] Waiting for slot active=%s/%s queued=%s wait_s=%.2f",
@@ -125,8 +138,8 @@ class GroqRateLimiter:
             self._cond.notify_all()
 
     @contextmanager
-    def slot(self):
-        self.acquire()
+    def slot(self, cancel_event: Optional[threading.Event] = None):
+        self.acquire(cancel_event=cancel_event)
         try:
             yield
         finally:

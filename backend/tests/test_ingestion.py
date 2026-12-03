@@ -344,9 +344,9 @@ def test_interrupted_ingestion_resumes_from_checkpoint_and_is_idempotent(db_sess
     seen_start_pages = []
     orig_iter = DocumentParser.iter_pages
 
-    def spy_iter(file_path, file_type, on_ocr_start=None, start_page=1):
+    def spy_iter(file_path, file_type, on_ocr_start=None, start_page=1, cancel_event=None):
         seen_start_pages.append(start_page)
-        return orig_iter(file_path, file_type, on_ocr_start=on_ocr_start, start_page=start_page)
+        return orig_iter(file_path, file_type, on_ocr_start=on_ocr_start, start_page=start_page, cancel_event=cancel_event)
 
     monkeypatch.setattr(DocumentParser, "iter_pages", staticmethod(spy_iter))
 
@@ -625,3 +625,366 @@ def test_one_failed_document_does_not_interrupt_other_documents(db_session, tmp_
     db_session.refresh(good_doc)
     assert bad_doc.processing_status == "failed"
     assert good_doc.processing_status == "indexed"
+
+
+def test_groq_429_with_60s_retry_after_defers_without_blocking_worker(db_session, tmp_path, monkeypatch):
+    import pymupdf
+    import httpx
+    from app.core.config import settings
+    from app.database.models import Document
+    from app.ingestion import queue
+    from app.services.groq_rate_limiter import groq_rate_limiter
+
+    groq_rate_limiter.reset()
+    groq_rate_limiter.configure(max_concurrent=1, min_interval_seconds=0.0)
+
+    pdf_path = tmp_path / "long_cooldown.pdf"
+    src = pymupdf.open()
+    p = src.new_page(width=400, height=200)
+    p.insert_text((20, 50), "Scanned Notice: 75% attendance")
+    img_bytes = p.get_pixmap(dpi=100).tobytes("png")
+    src.close()
+
+    scan = pymupdf.open()
+    sp = scan.new_page(width=400, height=200)
+    sp.insert_image(sp.rect, stream=img_bytes)
+    scan.save(str(pdf_path))
+    scan.close()
+
+    monkeypatch.setenv("ENABLE_LOCAL_OCR", "false")
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "test-groq-key")
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(settings, "GROQ_LONG_COOLDOWN_THRESHOLD_SECONDS", 10.0)
+    monkeypatch.setattr(settings, "GROQ_MAX_BACKOFF", 60.0)
+    monkeypatch.setattr(queue, "SessionLocal", lambda: db_session)
+    monkeypatch.setattr(db_session, "close", lambda: None)
+
+    sleep_calls = []
+    monkeypatch.setattr("app.ingestion.parser.time.sleep", lambda s: sleep_calls.append(s))
+
+    class RetryAfter60Client:
+        def __init__(self, **kwargs):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def post(self, *args, **kwargs):
+            return type("Resp", (), {"status_code": 429, "headers": {"Retry-After": "60"}, "text": "rate limit"})()
+
+    monkeypatch.setattr(httpx, "Client", RetryAfter60Client)
+
+    db_doc = Document(
+        id="doc-defer-60",
+        title="Deferred 60s Doc",
+        filename="long_cooldown.pdf",
+        file_type="pdf",
+        storage_path=str(pdf_path),
+        document_category="general",
+        academic_year="2025-2026",
+        version="1.0",
+        status="active",
+        processing_status="uploaded",
+        checksum="chk-defer-60",
+    )
+    db_session.add(db_doc)
+    db_session.commit()
+
+    try:
+        delay = queue._execute_ingestion_task("doc-defer-60")
+        assert delay == pytest.approx(60.0, abs=0.1)
+        assert sleep_calls == []  # Worker did NOT block sleeping for 60s
+        db_session.refresh(db_doc)
+        assert db_doc.processing_status == "retryable"
+        assert db_doc.retry_count == 1
+    finally:
+        groq_rate_limiter.configure(None, None)
+        groq_rate_limiter.reset()
+
+
+def test_groq_quota_exhausted_marks_failed_without_retrying(db_session, tmp_path, monkeypatch):
+    import pymupdf
+    import httpx
+    from app.core.config import settings
+    from app.database.models import Document
+    from app.ingestion.parser import OCRProviderError
+    from app.services.groq_rate_limiter import groq_rate_limiter
+
+    groq_rate_limiter.reset()
+    groq_rate_limiter.configure(max_concurrent=1, min_interval_seconds=0.0)
+
+    pdf_path = tmp_path / "quota_exhausted.pdf"
+    src = pymupdf.open()
+    p = src.new_page(width=400, height=200)
+    p.insert_text((20, 50), "Quota Test")
+    img_bytes = p.get_pixmap(dpi=100).tobytes("png")
+    src.close()
+
+    scan = pymupdf.open()
+    sp = scan.new_page(width=400, height=200)
+    sp.insert_image(sp.rect, stream=img_bytes)
+    scan.save(str(pdf_path))
+    scan.close()
+
+    monkeypatch.setenv("ENABLE_LOCAL_OCR", "false")
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "test-groq-key")
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+
+    calls = {"count": 0}
+
+    class QuotaClient:
+        def __init__(self, **kwargs):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def post(self, *args, **kwargs):
+            calls["count"] += 1
+            return type("Resp", (), {"status_code": 429, "headers": {}, "text": "insufficient_quota: daily limit reached"})()
+
+    monkeypatch.setattr(httpx, "Client", QuotaClient)
+
+    db_doc = Document(
+        id="doc-quota",
+        title="Quota Doc",
+        filename="quota_exhausted.pdf",
+        file_type="pdf",
+        storage_path=str(pdf_path),
+        document_category="general",
+        academic_year="2025-2026",
+        version="1.0",
+        status="active",
+        processing_status="uploaded",
+        checksum="chk-quota",
+    )
+    db_session.add(db_doc)
+    db_session.commit()
+
+    try:
+        with pytest.raises(OCRProviderError) as exc_info:
+            IngestionService.process_document(db_session, "doc-quota")
+        assert exc_info.value.retryable is False
+        assert calls["count"] == 1
+        db_session.refresh(db_doc)
+        assert db_doc.processing_status == "failed"
+    finally:
+        groq_rate_limiter.configure(None, None)
+        groq_rate_limiter.reset()
+
+
+def test_cancel_event_stops_worker_before_committing_more_pages(db_session, tmp_path):
+    import threading
+    import pymupdf
+    from app.database.models import Document
+
+    pdf_path = tmp_path / "cancel_doc.pdf"
+    doc = pymupdf.open()
+    for i in range(1, 4):
+        doc.new_page().insert_text((50, 72), f"Section {i}.1 Page {i}\nPolicy text {i}.")
+    doc.save(str(pdf_path))
+    doc.close()
+
+    db_doc = Document(
+        id="doc-cancel",
+        title="Cancel Doc",
+        filename="cancel_doc.pdf",
+        file_type="pdf",
+        storage_path=str(pdf_path),
+        document_category="general",
+        academic_year="2025-2026",
+        version="1.0",
+        status="active",
+        processing_status="uploaded",
+        checksum="chk-cancel",
+    )
+    db_session.add(db_doc)
+    db_session.commit()
+
+    cancel_event = threading.Event()
+    cancel_event.set()
+    with pytest.raises(InterruptedError):
+        IngestionService.process_document(db_session, "doc-cancel", cancel_event=cancel_event)
+
+    db_session.refresh(db_doc)
+    assert db_doc.last_processed_page == 0
+
+
+def test_duplicate_enqueue_is_prevented_and_migration_has_retryable(monkeypatch):
+    from pathlib import Path
+    from app.core.config import settings
+    from app.ingestion import queue
+
+    submitted = []
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(queue._INGESTION_EXECUTOR, "submit", lambda fn, doc_id: submitted.append(doc_id))
+
+    try:
+        assert queue.enqueue_document_ingestion("doc-dup-queue") is True
+        assert queue.enqueue_document_ingestion("doc-dup-queue") is False
+        assert submitted == ["doc-dup-queue"]
+    finally:
+        with queue._STAGE_LOCK:
+            queue._ENQUEUED_IDS.discard("doc-dup-queue")
+            queue._ACTIVE_STAGES.pop("doc-dup-queue", None)
+
+    migration_path = Path(__file__).resolve().parents[2] / "supabase" / "migrations" / "20261204000000_allow_retryable_status.sql"
+    sql = migration_path.read_text(encoding="utf-8")
+    for status_name in ("'uploaded'", "'processing'", "'retryable'", "'indexed'", "'failed'"):
+        assert status_name in sql
+
+
+def test_repeated_429_defers_and_respects_active_cooldown(monkeypatch):
+    import httpx
+    from app.core.config import settings
+    from app.ingestion.parser import _ocr_with_groq
+    from app.services.groq_rate_limiter import groq_rate_limiter
+
+    groq_rate_limiter.reset()
+    groq_rate_limiter.configure(max_concurrent=1, min_interval_seconds=0.0)
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "test-groq-key")
+    monkeypatch.setattr(settings, "GROQ_MAX_RETRIES", 5)
+    monkeypatch.setattr(settings, "GROQ_INITIAL_BACKOFF", 0.05)
+    monkeypatch.setattr(settings, "GROQ_MAX_BACKOFF", 20.0)
+    monkeypatch.setattr(settings, "GROQ_LONG_COOLDOWN_THRESHOLD_SECONDS", 10.0)
+    monkeypatch.setattr("app.ingestion.parser.time.sleep", lambda _s: None)
+
+    calls = {"count": 0}
+
+    class Repeated429Client:
+        def __init__(self, **kwargs):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def post(self, *args, **kwargs):
+            calls["count"] += 1
+            return type("Resp", (), {"status_code": 429, "headers": {"Retry-After": "2"}, "text": "rate limit"})()
+
+    monkeypatch.setattr(httpx, "Client", Repeated429Client)
+
+    try:
+        # Stops after 2 consecutive 429s and defers instead of burning all 5 retries
+        text, retries, err = _ocr_with_groq(b"fake-png")
+        assert text == ""
+        assert calls["count"] == 2
+        assert err is not None and err.startswith("deferred:")
+
+        # Subsequent call during active cooldown defers immediately without hitting Groq
+        prev_calls = calls["count"]
+        text2, _, err2 = _ocr_with_groq(b"fake-png")
+        assert text2 == ""
+        assert calls["count"] == prev_calls
+        assert err2 is not None and err2.startswith("deferred:")
+    finally:
+        groq_rate_limiter.configure(None, None)
+        groq_rate_limiter.reset()
+
+
+def test_document_processing_beyond_stall_timeout_succeeds_with_progress(db_session, tmp_path, monkeypatch):
+    import time
+    from app.core.config import settings
+    from app.database.models import Document
+    from app.ingestion import queue
+
+    monkeypatch.setattr(settings, "INGESTION_STALL_TIMEOUT_SECONDS", 0.25)
+    monkeypatch.setattr(settings, "INGESTION_DOCUMENT_TIMEOUT_SECONDS", 5.0)
+    monkeypatch.setattr(queue, "SessionLocal", lambda: db_session)
+    monkeypatch.setattr(db_session, "close", lambda: None)
+
+    db_doc = Document(
+        id="doc-beyond-180",
+        title="Long Progress Doc",
+        filename="long.pdf",
+        file_type="pdf",
+        storage_path=str(tmp_path / "long.pdf"),
+        document_category="general",
+        academic_year="2025-2026",
+        version="1.0",
+        status="active",
+        processing_status="uploaded",
+        checksum="chk-beyond-180",
+    )
+    db_session.add(db_doc)
+    db_session.commit()
+
+    def fake_process(db, document_id, stage_callback=None, cancel_event=None, progress_callback=None):
+        # Total time 0.45s > stall timeout 0.25s, but progress is reported every 0.15s
+        for page_num in range(1, 4):
+            time.sleep(0.15)
+            if progress_callback:
+                progress_callback()
+        doc = db.query(Document).filter(Document.id == document_id).first()
+        doc.processing_status = "indexed"
+        doc.last_processed_page = 3
+        db.commit()
+        return doc
+
+    monkeypatch.setattr(queue.IngestionService, "process_document", staticmethod(fake_process))
+    queue._run_isolated_ingestion("doc-beyond-180")
+    db_session.refresh(db_doc)
+    assert db_doc.processing_status == "indexed"
+    assert db_doc.last_processed_page == 3
+
+
+def test_multiple_documents_in_ingestion_queue(db_session, tmp_path, monkeypatch):
+    import pymupdf
+    from app.database.models import Document
+    from app.ingestion import queue
+
+    monkeypatch.setattr(queue, "SessionLocal", lambda: db_session)
+    monkeypatch.setattr(db_session, "close", lambda: None)
+
+    docs = []
+    for idx in range(3):
+        pdf_path = tmp_path / f"multi_{idx}.pdf"
+        doc = pymupdf.open()
+        doc.new_page().insert_text((50, 72), f"Section {idx}.1 Policy\nDocument {idx} policy content.")
+        doc.save(str(pdf_path))
+        doc.close()
+        d = Document(
+            id=f"doc-multi-{idx}",
+            title=f"Multi {idx}",
+            filename=f"multi_{idx}.pdf",
+            file_type="pdf",
+            storage_path=str(pdf_path),
+            document_category="general",
+            academic_year="2025-2026",
+            version="1.0",
+            status="active",
+            processing_status="uploaded",
+            checksum=f"chk-multi-{idx}",
+        )
+        docs.append(d)
+
+    db_session.add_all(docs)
+    db_session.commit()
+
+    for d in docs:
+        assert queue.enqueue_document_ingestion(d.id) is True
+
+    for d in docs:
+        db_session.refresh(d)
+        assert d.processing_status == "indexed"
+
+
+def test_postgres_init_db_never_executes_alter_table(monkeypatch):
+    from app.database import session as db_session_mod
+
+    executed_sql = []
+
+    class FakeConn:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def execute(self, stmt):
+            executed_sql.append(str(stmt))
+
+    monkeypatch.setattr(db_session_mod, "is_sqlite", False)
+    monkeypatch.setattr(db_session_mod.engine, "connect", lambda: FakeConn())
+
+    db_session_mod.init_db()
+    assert executed_sql == ["SELECT 1"]
+    assert not any("ALTER TABLE" in s.upper() for s in executed_sql)

@@ -1,5 +1,6 @@
 import os
 import hashlib
+import threading
 import time
 import uuid
 from typing import Optional, Callable, List
@@ -117,6 +118,8 @@ class IngestionService:
         db: Session,
         document_id: str,
         stage_callback: Optional[Callable[[str, str], None]] = None,
+        cancel_event: Optional[threading.Event] = None,
+        progress_callback: Optional[Callable[[], None]] = None,
     ) -> Document:
         started_at = time.monotonic()
         doc = IngestionService._claim_document_lock(db, document_id)
@@ -147,7 +150,15 @@ class IngestionService:
                     else:
                         raise FileNotFoundError("Document binary could not be retrieved from storage.")
 
-            start_page = max(1, (doc.last_processed_page or 0) + 1)
+            max_existing_idx = (
+                db.query(func.max(DocumentChunk.chunk_index))
+                .filter(DocumentChunk.document_id == doc.id)
+                .scalar()
+            )
+            next_chunk_idx = (max_existing_idx + 1) if max_existing_idx is not None else 0
+
+            # If no chunks exist yet (e.g. manual retry after chunk cleanup), start from page 1
+            start_page = 1 if max_existing_idx is None else max(1, (doc.last_processed_page or 0) + 1)
             if start_page > 1:
                 logger.info(
                     "[INGESTION] Resuming from checkpoint document_id=%s filename=%r start_page=%s",
@@ -155,13 +166,6 @@ class IngestionService:
                     doc.filename,
                     start_page,
                 )
-
-            max_existing_idx = (
-                db.query(func.max(DocumentChunk.chunk_index))
-                .filter(DocumentChunk.document_id == doc.id)
-                .scalar()
-            )
-            next_chunk_idx = (max_existing_idx + 1) if max_existing_idx is not None else 0
 
             chunker = StructuralChunker(target_chunk_size=400, overlap_size=60)
             embedder = EmbeddingGenerator()
@@ -179,7 +183,10 @@ class IngestionService:
                 doc.file_type,
                 on_ocr_start=lambda: notify("ocr"),
                 start_page=start_page,
+                cancel_event=cancel_event,
             ):
+                if cancel_event and cancel_event.is_set():
+                    raise InterruptedError("Ingestion worker cancelled before committing page.")
                 total_pages_seen = max(total_pages_seen, page.total_pages)
                 page_chars = IngestionService._validate_page_text(page, doc.title)
                 extracted_chars_now += page_chars
@@ -262,11 +269,18 @@ class IngestionService:
                         total_chunks_now += len(doc_chunks)
                         del raw_chunks, embeddings, doc_chunks
 
+                if cancel_event and cancel_event.is_set():
+                    raise InterruptedError("Ingestion worker cancelled before committing page checkpoint.")
                 doc.page_count = total_pages_seen
                 doc.last_processed_page = page.page_number
                 db.commit()
+                if progress_callback:
+                    progress_callback()
                 pages_processed_now += 1
                 del page
+
+            if cancel_event and cancel_event.is_set():
+                raise InterruptedError("Ingestion worker cancelled before finalizing document.")
 
             # Verify chunks & embeddings persisted before marking Completed ('indexed')
             persisted_count = (
@@ -302,15 +316,34 @@ class IngestionService:
 
         except DuplicateProcessingError:
             raise
+        except InterruptedError as e:
+            logger.warning(
+                "[INGESTION] Worker cancelled/relinquished document_id=%s filename=%r reason=%s",
+                document_id,
+                getattr(doc, "filename", "unknown"),
+                e,
+            )
+            db.rollback()
+            raise
         except Exception as e:
+            if cancel_event and cancel_event.is_set():
+                logger.warning(
+                    "[INGESTION] Suppressing post-cancellation status write document_id=%s error_type=%s",
+                    document_id,
+                    type(e).__name__,
+                )
+                db.rollback()
+                raise InterruptedError("Ingestion worker cancelled.") from e
             duration_ms = int((time.monotonic() - started_at) * 1000)
             is_retryable = isinstance(e, OCRProviderError) and e.retryable
+            retry_after_s = getattr(e, "retry_after_seconds", None) if is_retryable else None
             logger.error(
-                "[INGESTION] Failed document_id=%s filename=%r error_type=%s retryable=%s duration_ms=%s rss_mb=%s error=%s",
+                "[INGESTION] Failed document_id=%s filename=%r error_type=%s retryable=%s retry_after_s=%s duration_ms=%s rss_mb=%s error=%s",
                 document_id,
                 getattr(doc, "filename", "unknown"),
                 type(e).__name__,
                 is_retryable,
+                retry_after_s,
                 duration_ms,
                 _get_rss_mb(),
                 e,
@@ -333,23 +366,20 @@ class IngestionService:
                     db.refresh(failed_doc)
                 except Exception as db_exc:
                     db.rollback()
-                    logger.warning(
-                        "[INGESTION] Failed to persist status=%s (%s); falling back to failed",
+                    logger.error(
+                        "[INGESTION] Database error persisting processing_status=%s for document_id=%s (%s): %s",
                         target_status,
+                        document_id,
                         type(db_exc).__name__,
+                        db_exc,
                     )
-                    fallback_doc = db.query(Document).filter(Document.id == document_id).first()
-                    if fallback_doc:
-                        fallback_doc.processing_status = "failed"
-                        fallback_doc.error_message = str(e)
-                        db.commit()
-                        db.refresh(fallback_doc)
-                        target_status = "failed"
+                    raise db_exc
                 logger.info(
-                    "[INGESTION] Final status document_id=%s status=%s retry_count=%s",
+                    "[INGESTION] Final status document_id=%s status=%s retry_count=%s last_processed_page=%s",
                     document_id,
                     target_status,
                     failed_doc.retry_count,
+                    failed_doc.last_processed_page,
                 )
             notify("failed" if not is_retryable else "retryable")
             raise e
