@@ -94,13 +94,30 @@ class VerificationAgent:
     @classmethod
     def _claim_segments(cls, answer: str) -> List[str]:
         segments = []
-        for line in answer.splitlines():
-            line = re.sub(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)", "", line).strip()
-            if not line or line.startswith("#"):
+        for raw_line in answer.splitlines():
+            stripped = raw_line.strip()
+            if not stripped:
                 continue
-            segments.extend(
+            if stripped.startswith("#") or re.match(r"^\*\*[A-Za-z][A-Za-z &/-]{1,50}:?\*\*$", stripped):
+                segments.append(stripped)
+                continue
+            line = re.sub(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)", "", stripped).strip()
+            if not line:
+                continue
+            line_refs = list(dict.fromkeys(re.findall(r"\[E(\d+)\]", line, re.IGNORECASE)))
+            parts = [
                 part.strip() for part in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'])", line) if part.strip()
-            )
+            ]
+            # Drop standalone trailing citation-only fragments after attaching them to the line's parts.
+            non_ref_parts = [part for part in parts if not re.fullmatch(r"(?:\[E\d+\]\s*)+", part, re.IGNORECASE)]
+            if not non_ref_parts:
+                continue
+            for part in non_ref_parts:
+                if line_refs and not re.search(r"\[E\d+\]", part, re.IGNORECASE):
+                    suffix = " ".join(f"[E{ref}]" for ref in line_refs)
+                    segments.append(f"{part} {suffix}")
+                else:
+                    segments.append(part)
         return segments
 
     @classmethod
@@ -358,6 +375,9 @@ class VerificationAgent:
         used_refs: List[str] = []
         unsupported_claims: List[str] = []
         for claim in cls._claim_segments(reasoning):
+            if claim.startswith("#") or re.match(r"^\*\*[A-Za-z][A-Za-z &/-]{1,50}:?\*\*$", claim):
+                verified_lines.append(claim)
+                continue
             if any(phrase in claim.casefold() for phrase in cls.ABSENCE_PHRASES):
                 requested_refs = [f"E{ref}" for ref in dict.fromkeys(re.findall(r"\[E(\d+)\]", claim, re.IGNORECASE))]
                 if requested_refs and any(ref not in ref_map for ref in requested_refs):

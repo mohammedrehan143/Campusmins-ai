@@ -1,6 +1,6 @@
 """Provider boundary for document-grounded answer generation."""
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.config import settings
 from app.core.logging import logger
@@ -54,3 +54,54 @@ class GroqAnswerClient:
                 status_code or "unknown",
             )
             return None
+
+
+class GeminiAnswerClient:
+    """Fallback Gemini client when AI_PROVIDER=gemini or GROQ_API_KEY is unset."""
+
+    @staticmethod
+    def generate(messages: List[Dict[str, Any]]) -> Optional[str]:
+        api_key = settings.GEMINI_API_KEY
+        if not api_key or api_key == "your_gemini_api_key_here":
+            return None
+
+        try:
+            import google.generativeai as genai
+
+            genai.configure(api_key=api_key)
+            system_parts = [m["content"] for m in messages if m.get("role") == "system" and m.get("content")]
+            user_parts = [m["content"] for m in messages if m.get("role") != "system" and m.get("content")]
+            model = genai.GenerativeModel(
+                model_name=settings.GEMINI_MODEL,
+                system_instruction="\n\n".join(system_parts) if system_parts else None,
+            )
+            response = model.generate_content(
+                "\n\n".join(user_parts),
+                generation_config={"temperature": 0.1, "max_output_tokens": settings.GROQ_MAX_COMPLETION_TOKENS},
+            )
+            answer = (getattr(response, "text", None) or "").strip()
+            return answer or None
+        except Exception as exc:
+            logger.warning("[GEMINI] Generation failed error_type=%s", type(exc).__name__)
+            return None
+
+
+def generate_grounded_answer(messages: List[Dict[str, Any]]) -> Tuple[Optional[str], str]:
+    """Generate an answer using the configured LLM provider (Groq primary, Gemini fallback)."""
+    preferred = (settings.AI_PROVIDER or "groq").strip().lower()
+    if preferred == "gemini":
+        answer = GeminiAnswerClient.generate(messages)
+        if answer:
+            return answer, f"gemini:{settings.GEMINI_MODEL}"
+        answer = GroqAnswerClient.generate(messages)
+        if answer:
+            return answer, f"groq:{settings.GROQ_MODEL}"
+        return None, "deterministic-source-excerpts"
+
+    answer = GroqAnswerClient.generate(messages)
+    if answer:
+        return answer, f"groq:{settings.GROQ_MODEL}"
+    answer = GeminiAnswerClient.generate(messages)
+    if answer:
+        return answer, f"gemini:{settings.GEMINI_MODEL}"
+    return None, "deterministic-source-excerpts"

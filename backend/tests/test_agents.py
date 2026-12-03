@@ -224,3 +224,158 @@ def test_full_agent_workflow(db_session):
     assert len(result["citations"]) >= 1
     assert result["citations"][0]["page_number"] == 14
     assert result["citations"][0]["document_title"] == "Academic Regulations 2026"
+
+
+def test_multitopic_summary_preserves_exact_citations_and_covers_all_topics():
+    from app.agents.composer import ResponseComposerAgent
+
+    query = "Give me a complete summary of the student policies, including attendance, placements, hostel rules and library services."
+    evidences = [
+        {
+            "chunk_id": "c1",
+            "document_id": "d1",
+            "document_title": "26 library services borrowing rules",
+            "document_version": "1.0",
+            "document_category": "student_services",
+            "academic_year": "2025-2026",
+            "page_number": 1,
+            "section_title": "Library Services",
+            "content": (
+                "Library Services - Borrowing Rules\n"
+                "CampusMins AI – Synthetic Test Document\n"
+                "Document ID: CM-SAMPLE-026 Category: Library Services\n"
+                "Academic Year: 2025-2026 Version: 1.0\n"
+                "Purpose and policy summary\n"
+                "Registered students may borrow library books using their identity card. "
+                "Reference materials may be restricted to in-library use."
+            ),
+            "score": 0.9,
+            "evidence_ref": "E1",
+        },
+        {
+            "chunk_id": "c2",
+            "document_id": "d2",
+            "document_title": "30 hostel and housing hostel application",
+            "document_version": "1.0",
+            "document_category": "campus_life",
+            "academic_year": "2025-2026",
+            "page_number": 1,
+            "section_title": "Hostel Application",
+            "content": (
+                "Hostel and Housing - Hostel Application\n"
+                "CampusMins AI – Synthetic Test Document\n"
+                "Document ID: CM-SAMPLE-030 Category: Hostel and Housing\n"
+                "Academic Year: 2025-2026 Version: 1.0\n"
+                "Purpose and policy summary\n"
+                "Hostel accommodation applications are submitted through the housing office during the notified application\nperiod. "
+                "Allocation may consider availability, distance and published institutional criteria."
+            ),
+            "score": 0.88,
+            "evidence_ref": "E2",
+        },
+        {
+            "chunk_id": "c3",
+            "document_id": "d3",
+            "document_title": "01 academic regulations attendance requirements",
+            "document_version": "1.0",
+            "document_category": "academic_regulations",
+            "academic_year": "2025-2026",
+            "page_number": 1,
+            "section_title": "Attendance Requirements",
+            "content": (
+                "Academic Regulations - Attendance Requirements\n"
+                "CampusMins AI – Synthetic Test Document\n"
+                "Document ID: CM-SAMPLE-001 Category: Academic Regulations\n"
+                "Students should maintain at least 75% attendance in each course to be eligible for the regular end-semester examination."
+            ),
+            "score": 0.85,
+            "evidence_ref": "E3",
+        },
+        {
+            "chunk_id": "c4",
+            "document_id": "d4",
+            "document_title": "12 placement policy eligibility",
+            "document_version": "1.0",
+            "document_category": "placements",
+            "academic_year": "2025-2026",
+            "page_number": 1,
+            "section_title": "Placement Eligibility",
+            "content": (
+                "CampusMins AI – Synthetic Test Document\n"
+                "Document ID: CM-SAMPLE-012 Category: Placements\n"
+                "Students must have zero active backlogs and at least 75% attendance to participate in campus placements."
+            ),
+            "score": 0.8,
+            "evidence_ref": "E4",
+        },
+    ]
+
+    summary = ReasoningAgent._deterministic_synthesis(query, evidences)
+    assert "CampusMins AI – Synthetic Test Document" not in summary
+    assert "75% attendance" in summary
+    assert "zero active backlogs" in summary
+
+    verified = VerificationAgent.execute({
+        "query": query,
+        "evidences": evidences,
+        "context_evidences": evidences,
+        "reasoning_summary": summary,
+        "reasoning_steps": [],
+        "answer_status": "grounded",
+    })
+    assert verified["verification_passed"] is True
+
+    composed = ResponseComposerAgent.execute({
+        **verified,
+        "context_evidences": evidences,
+        "policy_conflicts": [],
+    })
+    final_answer = composed["final_answer"]
+    # Hostel sentence must cite hostel document, never library document
+    for line in final_answer.splitlines():
+        if "Hostel accommodation applications" in line:
+            assert "30 hostel and housing hostel application" in line
+            assert "26 library services borrowing rules" not in line
+        if "zero active backlogs" in line:
+            assert "12 placement policy eligibility" in line
+            assert "26 library services borrowing rules" not in line
+
+
+def test_verification_propagates_citation_across_sentences_in_same_bullet():
+    evidence_a = {
+        "chunk_id": "c1",
+        "document_id": "d1",
+        "document_title": "Doc A",
+        "document_version": "1.0",
+        "document_category": "general",
+        "academic_year": "2025-2026",
+        "page_number": 1,
+        "section_title": "General",
+        "content": "CampusMins AI synthetic test document.",
+        "score": 0.9,
+        "evidence_ref": "E1",
+    }
+    evidence_b = {
+        "chunk_id": "c2",
+        "document_id": "d2",
+        "document_title": "Doc B",
+        "document_version": "1.0",
+        "document_category": "campus_life",
+        "academic_year": "2025-2026",
+        "page_number": 2,
+        "section_title": "Hostel",
+        "content": "Hostel applications are submitted through the housing office. Allocation considers distance and availability.",
+        "score": 0.85,
+        "evidence_ref": "E2",
+    }
+    res = VerificationAgent.execute({
+        "query": "What are the hostel rules?",
+        "evidences": [evidence_a, evidence_b],
+        "context_evidences": [evidence_a, evidence_b],
+        "reasoning_summary": "- Hostel applications are submitted through the housing office. Allocation considers distance and availability. [E2]",
+        "reasoning_steps": [],
+        "answer_status": "grounded",
+    })
+    assert res["verification_passed"] is True
+    assert "[E1]" not in res["reasoning_summary"]
+    assert res["reasoning_summary"].count("[E2]") == 2

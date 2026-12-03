@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     # Answer generation is Groq. Gemini is retained for stored/query embeddings.
     AI_PROVIDER: str = "groq"
     EMBEDDING_MODEL: str = "models/gemini-embedding-001"
+    GEMINI_MODEL: str = "gemini-2.5-flash"
     GROQ_MODEL: str = "llama-3.3-70b-versatile"
     GROQ_VISION_MODEL: str = "qwen/qwen3.8-27b"
     GEMINI_OCR_MODEL: str = "gemini-2.5-flash"

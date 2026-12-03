@@ -6,7 +6,7 @@ from typing import Dict, Any, List, Optional, Tuple
 from app.agents.state import AgentState
 from app.core.config import settings
 from app.core.logging import logger, redact_sensitive_text
-from app.services.llm import GroqAnswerClient
+from app.services.llm import GroqAnswerClient, generate_grounded_answer
 from app.agents.verification import VerificationAgent
 
 
@@ -23,8 +23,8 @@ Rules:
 - If a topic is present but the requested detail is absent, say that the available documents do not specify that detail. If there is no relevant evidence, say you could not find sufficient information.
 - Never claim that a document contains something unless the evidence block supports it. Do not invent citations.
 - Cite every factual bullet or paragraph with one or more supplied evidence labels such as [E1]. Use only labels present in the evidence.
-- For multi-part answers, use clear bullets. For calculations, show the formula and the arithmetic.
-- Avoid repeating source metadata or dumping entire documents. Keep the answer complete but focused.
+- For multi-part or summary answers, organize by topic using short bold headings (e.g. **Attendance**) and clear bullets. For calculations, show the formula and the arithmetic.
+- Avoid repeating source metadata, document IDs, or dumping raw document headers. Keep the answer complete, synthesized, and focused.
 - If evidence is insufficient, return exactly INSUFFICIENT_EVIDENCE.
 """
 
@@ -129,6 +129,33 @@ Rules:
             )
         return context, selected
 
+    BOILERPLATE_LINE_PATTERNS = (
+        re.compile(r"^campusmins ai\s*[–-]\s*synthetic test document$", re.IGNORECASE),
+        re.compile(r"^document id:\s*", re.IGNORECASE),
+        re.compile(r"^academic year:\s*", re.IGNORECASE),
+        re.compile(r"^purpose and policy summary$", re.IGNORECASE),
+        re.compile(r"^key facts for retrieval testing$", re.IGNORECASE),
+        re.compile(r"^this is synthetic test content", re.IGNORECASE),
+    )
+
+    @classmethod
+    def _clean_evidence_sentences(cls, content: str, document_title: str = "") -> List[str]:
+        cleaned_lines = []
+        title_norm = " ".join((document_title or "").split()).casefold()
+        for raw_line in (content or "").splitlines():
+            line = re.sub(r"^\s*(?:[-*+•]\s+|\d+[.)]\s+)", "", raw_line).strip()
+            if not line:
+                continue
+            if any(pattern.search(line) for pattern in cls.BOILERPLATE_LINE_PATTERNS):
+                continue
+            if title_norm and line.casefold() == title_norm:
+                continue
+            cleaned_lines.append(line)
+        normalized_text = " ".join(cleaned_lines)
+        if not normalized_text:
+            normalized_text = " ".join((content or "").split())
+        return [part.strip() for part in re.split(r"(?<=[.!?])\s+", normalized_text) if part.strip()]
+
     @classmethod
     def _deterministic_synthesis(cls, query: str, evidences: List[Dict[str, Any]]) -> str:
         """Safe provider fallback: quote complete source sentences with evidence labels."""
@@ -154,12 +181,34 @@ Rules:
                         f"- Attendance percentage = {attended} ÷ {total} × 100 = {rendered}%. [{source['evidence_ref']}]"
                     )
 
-        for evidence in evidences[:5]:
-            sentences = [part.strip() for part in re.split(r"(?<=[.!?])\s+", evidence["content"]) if part.strip()]
+        # Prioritize one chunk per distinct document first so multi-topic summaries cover all retrieved policies.
+        seen_doc_ids = set()
+        prioritized: List[Dict[str, Any]] = []
+        remainder: List[Dict[str, Any]] = []
+        for evidence in evidences:
+            doc_id = str(evidence.get("document_id") or evidence.get("evidence_ref") or "")
+            if doc_id not in seen_doc_ids:
+                seen_doc_ids.add(doc_id)
+                prioritized.append(evidence)
+            else:
+                remainder.append(evidence)
+        ordered_evidences = prioritized + remainder
+
+        max_bullets = 10 if len(seen_doc_ids) > 2 else 5
+        for evidence in ordered_evidences:
+            if len(bullets) >= max_bullets:
+                break
+            sentences = cls._clean_evidence_sentences(
+                evidence.get("content", ""),
+                evidence.get("document_title", ""),
+            )
             if not sentences:
                 continue
+            searchable_text = " ".join(
+                str(evidence.get(k) or "") for k in ("document_title", "section_title", "content")
+            )
             if query_terms and not query_terms.intersection(
-                token.casefold() for token in re.findall(r"[\w]+", evidence["content"])
+                token.casefold().rstrip("s") for token in re.findall(r"[\w]+", searchable_text)
             ):
                 continue
             ranked = sorted(
@@ -171,7 +220,7 @@ Rules:
                     item[0],
                 ),
             )
-            chosen_count = 4 if any(term in query_terms for term in ("milestone", "relationship")) else 3
+            chosen_count = 4 if any(term in query_terms for term in ("milestone", "relationship")) else 2
             chosen = [sentence for _, sentence in ranked[:chosen_count]]
             chosen.sort(key=lambda sentence: sentences.index(sentence))
             bullet = f"- {' '.join(chosen)} [{evidence['evidence_ref']}]"
@@ -322,12 +371,11 @@ Rules:
             f"<evidence>\n{context}\n</evidence>\n\n"
             f"Question: {query}\n\nGrounded answer:"
         )
-        logger.info("[GROQ] provider=groq model=%s context_evidence=%s", settings.GROQ_MODEL, len(context_evidences))
-        summary = GroqAnswerClient.generate([
+        logger.info("[LLM] provider=%s context_evidence=%s", settings.AI_PROVIDER, len(context_evidences))
+        summary, provider_used = generate_grounded_answer([
             {"role": "system", "content": cls.SYSTEM_INSTRUCTION},
             {"role": "user", "content": user_prompt},
         ])
-        provider_used = f"groq:{settings.GROQ_MODEL}" if summary else "deterministic-source-excerpts"
 
         if not summary:
             summary = cls._deterministic_synthesis(query, context_evidences)

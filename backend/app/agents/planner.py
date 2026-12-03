@@ -38,7 +38,7 @@ class QueryPlanningAgent:
                 focus = cls.TOPIC_FOCUS.get(entity.casefold())
                 if not focus:
                     continue
-                focused_query = f"{query} {focus}"
+                focused_query = f"{entity} {focus}"
                 if all(item["sub_query"].casefold() != focused_query.casefold() for item in planned):
                     planned.append({"sub_query": focused_query, "target_category": explicit_category})
 
