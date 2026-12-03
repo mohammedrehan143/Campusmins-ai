@@ -189,7 +189,7 @@ async def upload_document(
 
 
 @router.post("/bulk-upload", response_model=BulkUploadResponse, status_code=status.HTTP_202_ACCEPTED)
-async def bulk_upload_documents(
+def bulk_upload_documents(
     background_tasks: BackgroundTasks,
     files: List[UploadFile] = File(...),
     metadata_json: Optional[str] = Form(None),

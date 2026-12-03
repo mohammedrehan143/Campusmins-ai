@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   BookOpen,
   MessageSquare,
@@ -28,6 +28,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [role, setRole] = useState<'student' | 'faculty' | 'department_admin' | 'super_admin'>('student');
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -102,13 +103,23 @@ export default function RootLayout({
     setIsMenuOpen(false);
   };
 
-  const navLinks = [
-    { href: '/chat', label: 'AI Chat', desc: 'Query regulations & policies', icon: MessageSquare },
-    { href: '/documents', label: 'Documents', desc: 'Browse institutional circulars', icon: BookOpen },
-    { href: '/policies', label: 'Policy Intelligence', desc: 'Audit & detect conflicts', icon: Scale },
-    { href: '/evaluation', label: 'Evaluation Lab', desc: 'Benchmark retrieval & citations', icon: BarChart3 },
-    { href: '/admin', label: 'Admin', desc: 'Manage access & system settings', icon: ShieldCheck },
+  const restrictedForStudent = ['/documents', '/evaluation', '/admin'];
+  useEffect(() => {
+    if (role === 'student' && restrictedForStudent.some((prefix) => pathname?.startsWith(prefix))) {
+      router.replace('/chat');
+    }
+  }, [role, pathname, router]);
+
+  const allNavLinks = [
+    { href: '/chat', label: 'AI Chat', desc: 'Query regulations & policies', icon: MessageSquare, hideForStudent: false },
+    { href: '/documents', label: 'Documents', desc: 'Browse institutional circulars', icon: BookOpen, hideForStudent: true },
+    { href: '/policies', label: 'Policy Intelligence', desc: 'Audit & detect conflicts', icon: Scale, hideForStudent: false },
+    { href: '/evaluation', label: 'Evaluation Lab', desc: 'Benchmark retrieval & citations', icon: BarChart3, hideForStudent: true },
+    { href: '/admin', label: 'Admin', desc: 'Manage access & system settings', icon: ShieldCheck, hideForStudent: true },
   ];
+  const navLinks = role === 'student'
+    ? allNavLinks.filter((link) => !link.hideForStudent)
+    : allNavLinks;
 
   return (
     <html lang="en">

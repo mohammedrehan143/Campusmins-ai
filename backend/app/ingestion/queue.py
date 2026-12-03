@@ -8,9 +8,9 @@ from app.database.session import SessionLocal
 from app.database.models import Document
 from app.ingestion.service import IngestionService
 
-# Bounded worker pool prevents OOM and DB/API exhaustion during large bulk batches
-_INGESTION_EXECUTOR = ThreadPoolExecutor(max_workers=3, thread_name_prefix="cm-ingest")
-_RECOVERY_EXECUTOR = ThreadPoolExecutor(max_workers=3, thread_name_prefix="cm-recover")
+# Single-worker bounded pool prevents OOM on 512MB instances during OCR/PDF ingestion
+_INGESTION_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="cm-ingest")
+_RECOVERY_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="cm-recover")
 _STAGE_LOCK = threading.Lock()
 _ACTIVE_STAGES: Dict[str, str] = {}
 INGESTION_TIMEOUT_SECONDS = 180
