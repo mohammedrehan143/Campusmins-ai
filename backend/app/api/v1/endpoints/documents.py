@@ -19,8 +19,12 @@ from app.schemas.document import (
     BulkRetryRequest,
 )
 from app.security.roles import get_current_user, get_current_user_optional, require_faculty, require_dept_admin
-from app.ingestion.service import IngestionService
-from app.ingestion.queue import enqueue_document_ingestion, map_processing_stage, get_document_stage, set_document_stage
+from app.ingestion.job_queue import (
+    calculate_file_checksum,
+    enqueue_ingestion_job,
+    get_document_stage,
+    map_processing_stage,
+)
 from app.services.storage import StorageService
 
 router = APIRouter()
@@ -30,14 +34,30 @@ MAX_BULK_FILES = 50
 MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB matching Supabase bucket limit
 
 
-def _process_in_background(document_id: str, test_db: Optional[Session] = None) -> None:
-    if settings.ENVIRONMENT == "test" and test_db is not None:
-        try:
-            IngestionService.process_document(test_db, document_id, stage_callback=set_document_stage)
-        except Exception as e:
-            logger.error(f"Test background ingestion failed for {document_id}: {e}")
-        return
-    enqueue_document_ingestion(document_id)
+def _run_test_ingestion(db: Session, document_id: str) -> None:
+    from app.ingestion.service import IngestionService
+    try:
+        IngestionService.process_document(db, document_id)
+    except Exception as e:
+        logger.error(f"Test ingestion failed for {document_id}: {e}")
+
+
+def _enqueue_or_test_process(
+    db: Session,
+    document_id: str,
+    background_tasks: Optional[BackgroundTasks] = None,
+) -> None:
+    """
+    Enqueues a durable PostgreSQL ingestion_jobs row for the background worker.
+    In ENVIRONMENT=test, executes via BackgroundTasks (if provided) or synchronously
+    so existing API workflow tests run without a separate worker process.
+    """
+    enqueue_ingestion_job(db, document_id)
+    if settings.ENVIRONMENT == "test":
+        if background_tasks is not None:
+            background_tasks.add_task(_run_test_ingestion, db, document_id)
+        else:
+            _run_test_ingestion(db, document_id)
 
 
 def _to_status_item(doc: Document) -> DocumentStatusItem:
@@ -93,7 +113,7 @@ def _stage_uploaded_file(
         os.remove(file_path)
         return None, f"File too large: '{raw_name}' exceeds 50 MB limit.", file_size
 
-    checksum = IngestionService.calculate_checksum(file_path)
+    checksum = calculate_file_checksum(file_path)
 
     if batch_checksums is not None and checksum in batch_checksums:
         os.remove(file_path)
@@ -176,23 +196,13 @@ async def upload_document(
         status_code = status.HTTP_409_CONFLICT if "Duplicate" in error_msg else status.HTTP_400_BAD_REQUEST
         raise HTTPException(status_code=status_code, detail=error_msg)
 
-    try:
-        doc = IngestionService.process_document(db, doc.id)
-    except Exception as e:
-        db.rollback()
-        failed_doc = db.query(Document).filter(Document.id == doc.id).first()
-        detail = failed_doc.error_message if failed_doc and failed_doc.error_message else str(e)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Document indexing failed: {detail}",
-        )
-
+    _enqueue_or_test_process(db, str(doc.id))
+    db.refresh(doc)
     return doc
 
 
 @router.post("/bulk-upload", response_model=BulkUploadResponse, status_code=status.HTTP_202_ACCEPTED)
 def bulk_upload_documents(
-    background_tasks: BackgroundTasks,
     files: List[UploadFile] = File(...),
     metadata_json: Optional[str] = Form(None),
     default_category: str = Form("academic_regulations"),
@@ -264,7 +274,7 @@ def bulk_upload_documents(
                 continue
 
             accepted_count += 1
-            background_tasks.add_task(_process_in_background, str(doc.id), db if settings.ENVIRONMENT == "test" else None)
+            _enqueue_or_test_process(db, str(doc.id))
             results.append(
                 BulkUploadItemResult(
                     filename=raw_name,
@@ -310,7 +320,6 @@ def get_bulk_document_status(payload: BulkStatusRequest, db: Session = Depends(g
 @router.post("/bulk/retry", response_model=BulkUploadResponse, status_code=status.HTTP_202_ACCEPTED)
 def bulk_retry_documents(
     payload: BulkRetryRequest,
-    background_tasks: BackgroundTasks,
     current_user: Profile = Depends(require_faculty),
     db: Session = Depends(get_db),
 ):
@@ -360,7 +369,7 @@ def bulk_retry_documents(
         db.commit()
         db.refresh(doc)
         accepted += 1
-        background_tasks.add_task(_process_in_background, str(doc.id), db if settings.ENVIRONMENT == "test" else None)
+        _enqueue_or_test_process(db, str(doc.id))
         items.append(
             BulkUploadItemResult(
                 filename=doc.filename,
@@ -399,7 +408,7 @@ def retry_document_ingestion(
     doc.error_message = None
     db.commit()
     db.refresh(doc)
-    background_tasks.add_task(_process_in_background, str(doc.id), db if settings.ENVIRONMENT == "test" else None)
+    _enqueue_or_test_process(db, str(doc.id), background_tasks=background_tasks)
     return _to_status_item(doc)
 
 

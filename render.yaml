@@ -52,3 +52,46 @@ services:
         value: 18
       - key: RERANKER_PROVIDER
         value: local
+
+  - type: worker
+    name: campusmind-ingestion-worker
+    env: python
+    region: oregon
+    plan: starter
+    branch: main
+    rootDir: backend
+    buildCommand: "pip install -r requirements.txt"
+    startCommand: "python -m app.workers.ingestion_worker"
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: RENDER
+        value: "true"
+      - key: ENABLE_LOCAL_OCR
+        value: "true"
+      - key: INGESTION_CONCURRENCY
+        value: 1
+      - key: WORKER_POLL_INTERVAL_SECONDS
+        value: 2
+      - key: WORKER_JOB_LEASE_SECONDS
+        value: 300
+      - key: WORKER_MAX_RSS_MB
+        value: 450
+      - key: STORAGE_BUCKET_NAME
+        value: college-documents
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_VISION_MODEL
+        value: qwen/qwen3.8-27b
+      - key: OCR_RENDER_DPI
+        value: 200
+      - key: OCR_MAX_IMAGE_DIMENSION
+        value: 1600

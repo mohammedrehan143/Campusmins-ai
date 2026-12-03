@@ -9,7 +9,6 @@ from app.core.logging import setup_logging, logger
 from app.core.errors import CampusMindException
 from app.core.rate_limit import RateLimitMiddleware
 from app.database.session import init_db, get_db
-from app.ingestion.queue import recover_pending_ingestions
 from app.api.v1.router import api_router
 from app.api.v1.endpoints.health import health_check
 
@@ -17,9 +16,6 @@ def _run_startup_tasks() -> None:
     try:
         init_db()
         logger.info("Database schemas verified.")
-        recovered = recover_pending_ingestions()
-        if recovered:
-            logger.info(f"Recovered {recovered} interrupted ingestion job(s) on startup.")
     except Exception as e:
         logger.error(f"Database initialization deferred: {e}. Starting in resilient mode.")
 
