@@ -25,26 +25,58 @@ class StorageService:
         mime_type = mime_type or "application/octet-stream"
 
         try:
-            with open(file_path, "rb") as f:
-                content = f.read()
-
             headers = {
                 "Authorization": f"Bearer {key}",
                 "apikey": key,
                 "Content-Type": mime_type,
                 "x-upsert": "true"
             }
-            with httpx.Client(timeout=30.0) as client:
-                res = client.post(url, headers=headers, content=content)
-                if res.status_code in (200, 201):
-                    logger.info(f"Successfully uploaded {destination_name} to Supabase bucket '{bucket}'")
-                    return f"{bucket}/{destination_name}"
-                else:
-                    logger.warning(f"Supabase storage upload returned status {res.status_code}: {res.text}")
-                    return file_path
+            with open(file_path, "rb") as f:
+                with httpx.Client(timeout=30.0) as client:
+                    res = client.post(url, headers=headers, content=f)
+                    if res.status_code in (200, 201):
+                        logger.info(f"Successfully uploaded {destination_name} to Supabase bucket '{bucket}'")
+                        return f"{bucket}/{destination_name}"
+                    else:
+                        logger.warning(f"Supabase storage upload returned status {res.status_code}: {res.text}")
+                        return file_path
         except Exception as e:
             logger.error(f"Failed to upload to Supabase storage: {e}")
             return file_path
+
+    @staticmethod
+    def download_to_file(storage_path: str, dest_path: str) -> bool:
+        """Streams a file from local disk or Supabase Storage directly to dest_path."""
+        if os.path.exists(storage_path):
+            if os.path.abspath(storage_path) != os.path.abspath(dest_path):
+                import shutil
+                os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+                shutil.copyfile(storage_path, dest_path)
+            return True
+
+        if "/" in storage_path and settings.SUPABASE_URL:
+            key = settings.SUPABASE_SERVICE_ROLE_KEY or settings.SUPABASE_ANON_KEY
+            url = f"{settings.SUPABASE_URL.rstrip('/')}/storage/v1/object/authenticated/{storage_path}"
+            headers = {"Authorization": f"Bearer {key}", "apikey": key}
+            try:
+                os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+                with httpx.Client(timeout=60.0) as client:
+                    with client.stream("GET", url, headers=headers) as res:
+                        if res.status_code == 200:
+                            with open(dest_path, "wb") as out:
+                                for chunk in res.iter_bytes(65536):
+                                    out.write(chunk)
+                            return True
+                        logger.warning(f"Supabase storage download returned status {res.status_code}")
+            except Exception as e:
+                logger.error(f"Error streaming from Supabase storage: {e}")
+                if os.path.exists(dest_path):
+                    try:
+                        os.remove(dest_path)
+                    except OSError:
+                        pass
+
+        return False
 
     @staticmethod
     def get_file_bytes(storage_path: str) -> Optional[bytes]:

@@ -85,6 +85,8 @@ class Document(Base):
     file_size_bytes = Column(BigInteger, default=0)
     chunk_count = Column(Integer, default=0)
     page_count = Column(Integer, default=0)
+    last_processed_page = Column(Integer, default=0)
+    retry_count = Column(Integer, default=0)
     error_message = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

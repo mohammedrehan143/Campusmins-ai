@@ -1,14 +1,26 @@
 import base64
 import csv
+import io
 import os
+import random
 import threading
+import time
 import httpx
-from typing import List, Optional, Callable
+from typing import Iterator, List, Optional, Callable, Tuple
 from app.core.config import settings
 from app.core.logging import logger
 
 _OCR_LOCK = threading.Lock()
 _OCR_ENGINE = None
+
+
+class OCRProviderError(RuntimeError):
+    """Raised when OCR is required for a scanned page and all configured providers fail."""
+
+    def __init__(self, message: str, retryable: bool = True, provider: str = "none"):
+        super().__init__(message)
+        self.retryable = retryable
+        self.provider = provider
 
 
 def _get_ocr_engine():
@@ -58,57 +70,164 @@ def _group_ocr_lines(raw_result) -> str:
     return "\n".join(line for line in lines if line.strip())
 
 
-def _ocr_with_groq(png_bytes: bytes) -> str:
-    """Uses Groq Vision API via httpx when GROQ_API_KEY is configured."""
-    if not settings.GROQ_API_KEY or settings.GROQ_API_KEY == "your_groq_api_key_here":
-        return ""
-    b64 = base64.b64encode(png_bytes).decode("ascii")
+def _parse_retry_after(header_value: Optional[str]) -> Optional[float]:
+    if not header_value:
+        return None
     try:
-        with httpx.Client(timeout=30.0) as client:
-            res = client.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {settings.GROQ_API_KEY}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": settings.GROQ_VISION_MODEL,
-                    "messages": [
-                        {
-                            "role": "user",
-                            "content": [
-                                {
-                                    "type": "text",
-                                    "text": "Perform verbatim OCR on this scanned document. Preserve all printed text, labels, tables, numbers, currency amounts, dates, certificate numbers, and issuing authorities. Do not summarize or omit anything.",
-                                },
-                                {
-                                    "type": "image_url",
-                                    "image_url": {"url": f"data:image/png;base64,{b64}"},
-                                },
-                            ],
-                        }
-                    ],
-                    "temperature": 0.0,
-                    "max_completion_tokens": 4096,
-                },
-            )
-            if res.status_code == 200:
-                payload = res.json()
-                choices = payload.get("choices") or []
-                if choices:
-                    choice = choices[0]
-                    if choice.get("finish_reason") == "length":
-                        logger.warning("[INGESTION] Groq OCR reached its output limit; page OCR may be incomplete")
-                    return (choice.get("message", {}).get("content") or "").strip()
-            logger.warning("[INGESTION] Groq OCR returned status %s", res.status_code)
-    except Exception as e:
-        logger.warning("[INGESTION] Groq Vision OCR failed (%s)", type(e).__name__)
-    return ""
+        seconds = float(header_value.strip())
+        if seconds > 0:
+            return min(seconds, float(settings.GROQ_OCR_MAX_DELAY_SECONDS))
+    except (TypeError, ValueError):
+        return None
+    return None
 
 
-def _ocr_png_bytes(png_bytes: bytes) -> str:
-    """Runs optional local RapidOCR when enabled, then falls back to Groq/Gemini Vision OCR."""
+def _prepare_ocr_image(png_bytes: bytes) -> Tuple[bytes, str]:
+    """Resize oversized OCR images to bound RAM and payload size; return (bytes, mime_type)."""
+    max_dim = max(512, int(settings.OCR_MAX_IMAGE_DIMENSION))
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(png_bytes)) as img:
+            width, height = img.size
+            if max(width, height) > max_dim:
+                scale = max_dim / float(max(width, height))
+                new_size = (max(1, int(width * scale)), max(1, int(height * scale)))
+                resized = img.resize(new_size, Image.Resampling.LANCZOS)
+            else:
+                resized = img
+            buf = io.BytesIO()
+            if resized.mode not in ("RGB", "L"):
+                resized = resized.convert("RGB")
+            resized.save(buf, format="JPEG", quality=85, optimize=True)
+            if resized is not img:
+                resized.close()
+            return buf.getvalue(), "image/jpeg"
+    except Exception:
+        return png_bytes, "image/png"
+
+
+def _ocr_with_groq(png_bytes: bytes) -> Tuple[str, int, Optional[str]]:
+    """
+    Uses Groq Vision API with bounded exponential backoff, jitter, and Retry-After handling.
+    Returns (extracted_text, retries_used, error_reason).
+    """
+    if not settings.GROQ_API_KEY or settings.GROQ_API_KEY == "your_groq_api_key_here":
+        return "", 0, "not_configured"
+
+    img_bytes, mime_type = _prepare_ocr_image(png_bytes)
+    b64 = base64.b64encode(img_bytes).decode("ascii")
+    del img_bytes
+
+    max_retries = max(0, int(settings.GROQ_OCR_MAX_RETRIES))
+    base_delay = max(0.1, float(settings.GROQ_OCR_BASE_DELAY_SECONDS))
+    max_delay = max(base_delay, float(settings.GROQ_OCR_MAX_DELAY_SECONDS))
+    timeout = float(settings.GROQ_OCR_TIMEOUT_SECONDS)
+
+    last_error = "unknown"
+    retries_used = 0
+
+    with httpx.Client(timeout=timeout) as client:
+        for attempt in range(max_retries + 1):
+            try:
+                res = client.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {settings.GROQ_API_KEY}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": settings.GROQ_VISION_MODEL,
+                        "messages": [
+                            {
+                                "role": "user",
+                                "content": [
+                                    {
+                                        "type": "text",
+                                        "text": "Perform verbatim OCR on this scanned document. Preserve all printed text, labels, tables, numbers, currency amounts, dates, certificate numbers, and issuing authorities. Do not summarize or omit anything.",
+                                    },
+                                    {
+                                        "type": "image_url",
+                                        "image_url": {"url": f"data:{mime_type};base64,{b64}"},
+                                    },
+                                ],
+                            }
+                        ],
+                        "temperature": 0.0,
+                        "max_completion_tokens": 4096,
+                    },
+                )
+
+                if res.status_code == 200:
+                    payload = res.json()
+                    choices = payload.get("choices") or []
+                    if choices:
+                        choice = choices[0]
+                        if choice.get("finish_reason") == "length":
+                            logger.warning("[OCR] provider=groq reached output token limit; page OCR may be incomplete")
+                        return (choice.get("message", {}).get("content") or "").strip(), retries_used, None
+                    return "", retries_used, None
+
+                if res.status_code == 429 or 500 <= res.status_code < 600:
+                    last_error = f"http_{res.status_code}"
+                    if attempt < max_retries:
+                        retry_after = _parse_retry_after(res.headers.get("Retry-After"))
+                        delay = retry_after if retry_after is not None else min(
+                            max_delay, base_delay * (2 ** attempt) + random.uniform(0.0, 0.5 * base_delay)
+                        )
+                        retries_used += 1
+                        logger.warning(
+                            "[OCR] provider=groq status=%s attempt=%s/%s delay_s=%.2f retry_after=%s",
+                            res.status_code,
+                            attempt + 1,
+                            max_retries + 1,
+                            delay,
+                            retry_after,
+                        )
+                        time.sleep(delay)
+                        continue
+                    logger.warning("[OCR] provider=groq exhausted retries status=%s retries=%s", res.status_code, retries_used)
+                    break
+
+                last_error = f"http_{res.status_code}"
+                logger.warning("[OCR] provider=groq non_retryable_status=%s", res.status_code)
+                break
+
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                last_error = type(exc).__name__
+                if attempt < max_retries:
+                    delay = min(max_delay, base_delay * (2 ** attempt) + random.uniform(0.0, 0.5 * base_delay))
+                    retries_used += 1
+                    logger.warning(
+                        "[OCR] provider=groq error=%s attempt=%s/%s delay_s=%.2f",
+                        last_error,
+                        attempt + 1,
+                        max_retries + 1,
+                        delay,
+                    )
+                    time.sleep(delay)
+                    continue
+                logger.warning("[OCR] provider=groq exhausted retries error=%s retries=%s", last_error, retries_used)
+                break
+            except Exception as exc:
+                last_error = type(exc).__name__
+                logger.warning("[OCR] provider=groq failed error=%s", last_error)
+                break
+
+    return "", retries_used, last_error
+
+
+def _ocr_png_bytes_with_meta(png_bytes: bytes) -> Tuple[str, str, int]:
+    """
+    Runs optional local RapidOCR when enabled, then falls back to Groq/Gemini Vision OCR.
+    Returns (text, provider_used, retries_used). Raises OCRProviderError if all configured
+    providers fail with errors.
+    """
     text = ""
+    provider_used = "none"
+    total_retries = 0
+    provider_errors: List[str] = []
+
     # Skip heavy local ONNX RapidOCR on memory-constrained Render instances to avoid 512MB OOM crashes.
     use_local_ocr = os.getenv("RENDER", "").lower() != "true" and os.getenv("ENABLE_LOCAL_OCR", "true").lower() != "false"
     if use_local_ocr:
@@ -116,51 +235,79 @@ def _ocr_png_bytes(png_bytes: bytes) -> str:
             with _OCR_LOCK:
                 engine = _get_ocr_engine()
                 result = engine(png_bytes)
-                # Older RapidOCR releases return (lines, elapsed); current releases
-                # return a RapidOCROutput object with aligned boxes and text fields.
                 if isinstance(result, tuple) and len(result) == 2:
                     result = result[0]
             text = _group_ocr_lines(result)
+            if len(text.strip()) >= 20:
+                return text.strip(), "rapidocr", 0
         except ImportError:
             pass
         except Exception as e:
-            logger.warning(f"Local RapidOCR failed: {e}")
+            logger.warning("[OCR] provider=rapidocr failed error=%s", type(e).__name__)
+            provider_errors.append(f"rapidocr:{type(e).__name__}")
     else:
-        logger.info("[INGESTION] Skipping local RapidOCR in cloud/low-memory runtime; using Vision OCR fallback")
+        logger.info("[OCR] Skipping local RapidOCR in cloud/low-memory runtime; using Vision OCR")
 
-    if len(text.strip()) >= 20:
-        return text.strip()
-
-    # Groq Vision OCR fallback
-    groq_text = _ocr_with_groq(png_bytes)
+    # Groq Vision OCR with bounded backoff
+    groq_text, groq_retries, groq_err = _ocr_with_groq(png_bytes)
+    total_retries += groq_retries
     if len(groq_text) >= 20:
-        return groq_text
+        return groq_text, "groq_vision", total_retries
+    if groq_err and groq_err != "not_configured":
+        provider_errors.append(f"groq:{groq_err}")
 
     # Gemini Vision OCR fallback
     if settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "your_gemini_api_key_here":
         try:
             import google.generativeai as genai
+            img_bytes, mime_type = _prepare_ocr_image(png_bytes)
             genai.configure(api_key=settings.GEMINI_API_KEY)
             model = genai.GenerativeModel(settings.GEMINI_OCR_MODEL)
             resp = model.generate_content([
                 "Perform verbatim OCR on this scanned document. Preserve all labels, numbers, currency amounts, dates, certificate numbers, and issuing authorities. Do not invent or omit text.",
-                {"mime_type": "image/png", "data": png_bytes},
+                {"mime_type": mime_type, "data": img_bytes},
             ])
+            del img_bytes
             vision_text = (resp.text or "").strip()
             if len(vision_text) > len(text.strip()):
-                return vision_text
+                return vision_text, "gemini_vision", total_retries
         except Exception as e:
-            logger.warning("[INGESTION] Gemini Vision OCR fallback failed (%s)", type(e).__name__)
+            logger.warning("[OCR] provider=gemini_vision failed error=%s", type(e).__name__)
+            provider_errors.append(f"gemini:{type(e).__name__}")
 
-    return text.strip()
+    if not text.strip() and provider_errors:
+        raise OCRProviderError(
+            f"All configured OCR providers failed ({', '.join(provider_errors)}).",
+            retryable=True,
+            provider=",".join(provider_errors),
+        )
+
+    return text.strip(), provider_used, total_retries
+
+
+def _ocr_png_bytes(png_bytes: bytes) -> str:
+    text, _, _ = _ocr_png_bytes_with_meta(png_bytes)
+    return text
 
 
 class ParsedPage:
-    def __init__(self, page_number: int, text: str, tables: List[List[List[str]]] = None, used_ocr: bool = False):
+    def __init__(
+        self,
+        page_number: int,
+        text: str,
+        tables: List[List[List[str]]] = None,
+        used_ocr: bool = False,
+        ocr_provider: str = "none",
+        ocr_retries: int = 0,
+        total_pages: int = 1,
+    ):
         self.page_number = page_number
         self.text = text
         self.tables = tables or []
         self.used_ocr = used_ocr
+        self.ocr_provider = ocr_provider
+        self.ocr_retries = ocr_retries
+        self.total_pages = total_pages
 
 
 class DocumentParser:
@@ -172,49 +319,90 @@ class DocumentParser:
         file_type: str,
         on_ocr_start: Optional[Callable[[], None]] = None,
     ) -> List[ParsedPage]:
+        return list(DocumentParser.iter_pages(file_path, file_type, on_ocr_start=on_ocr_start))
+
+    @staticmethod
+    def iter_pages(
+        file_path: str,
+        file_type: str,
+        on_ocr_start: Optional[Callable[[], None]] = None,
+        start_page: int = 1,
+    ) -> Iterator[ParsedPage]:
         ext = file_type.lower().replace(".", "")
         if ext == "pdf":
-            return DocumentParser._parse_pdf(file_path, on_ocr_start=on_ocr_start)
+            yield from DocumentParser._iter_pdf(file_path, on_ocr_start=on_ocr_start, start_page=start_page)
+            return
         elif ext in ["docx", "doc"]:
-            return DocumentParser._parse_docx(file_path)
+            pages = DocumentParser._parse_docx(file_path)
         elif ext in ["xlsx", "xls"]:
-            return DocumentParser._parse_xlsx(file_path)
+            pages = DocumentParser._parse_xlsx(file_path)
         elif ext == "csv":
-            return DocumentParser._parse_csv(file_path)
+            pages = DocumentParser._parse_csv(file_path)
         elif ext in ["txt", "md"]:
-            return DocumentParser._parse_text(file_path)
+            pages = DocumentParser._parse_text(file_path)
         else:
-            return DocumentParser._parse_text(file_path)
+            pages = DocumentParser._parse_text(file_path)
+
+        total = len(pages)
+        for p in pages:
+            p.total_pages = total
+            if p.page_number >= start_page:
+                yield p
 
     @staticmethod
     def _parse_pdf(
         file_path: str,
         on_ocr_start: Optional[Callable[[], None]] = None,
     ) -> List[ParsedPage]:
+        return list(DocumentParser._iter_pdf(file_path, on_ocr_start=on_ocr_start))
+
+    @staticmethod
+    def _iter_pdf(
+        file_path: str,
+        on_ocr_start: Optional[Callable[[], None]] = None,
+        start_page: int = 1,
+    ) -> Iterator[ParsedPage]:
         import pymupdf
-        pages = []
         ocr_notified = False
         doc = None
         try:
             doc = pymupdf.open(file_path)
-            if len(doc) == 0:
+            total_pages = len(doc)
+            if total_pages == 0:
                 raise ValueError("PDF file contains zero pages.")
 
-            for page_idx in range(len(doc)):
+            max_dim = max(512, int(settings.OCR_MAX_IMAGE_DIMENSION))
+            base_dpi = 150 if os.getenv("RENDER", "").lower() == "true" else 220
+
+            for page_idx in range(total_pages):
+                page_number = page_idx + 1
+                if page_number < start_page:
+                    continue
+
                 page = doc[page_idx]
                 text = page.get_text("text").strip()
                 used_ocr = False
+                ocr_provider = "none"
+                ocr_retries = 0
 
                 # Trigger OCR if selectable text is absent/minimal on an image or vector-rendered page
                 if len(text) < 30 and (len(page.get_images()) > 0 or len(page.get_drawings()) > 0 or len(text) == 0):
                     if on_ocr_start and not ocr_notified:
                         on_ocr_start()
                         ocr_notified = True
-                    render_dpi = 150 if os.getenv("RENDER", "").lower() == "true" else 220
-                    pix = page.get_pixmap(dpi=render_dpi)
+
+                    # Bound rendered pixmap dimensions before allocating memory
+                    rect = page.rect
+                    target_scale = base_dpi / 72.0
+                    longest = max(rect.width, rect.height) * target_scale
+                    if longest > max_dim and max(rect.width, rect.height) > 0:
+                        target_scale = max_dim / float(max(rect.width, rect.height))
+
+                    pix = page.get_pixmap(matrix=pymupdf.Matrix(target_scale, target_scale))
                     png_bytes = pix.tobytes("png")
                     del pix
-                    ocr_text = _ocr_png_bytes(png_bytes)
+                    ocr_text, ocr_provider, ocr_retries = _ocr_png_bytes_with_meta(png_bytes)
+                    del png_bytes
                     if ocr_text:
                         text = f"{text}\n{ocr_text}".strip() if text else ocr_text
                         used_ocr = True
@@ -234,16 +422,23 @@ class DocumentParser:
                     if table_text and table_text.casefold() not in text.casefold():
                         text = f"{text}\n\n{table_text}".strip()
                 except Exception as e:
-                    logger.debug("[INGESTION] PDF table extraction skipped page=%s error_type=%s", page_idx + 1, type(e).__name__)
+                    logger.debug("[INGESTION] PDF table extraction skipped page=%s error_type=%s", page_number, type(e).__name__)
 
-                pages.append(ParsedPage(page_number=page_idx + 1, text=text, tables=tables, used_ocr=used_ocr))
+                yield ParsedPage(
+                    page_number=page_number,
+                    text=text,
+                    tables=tables,
+                    used_ocr=used_ocr,
+                    ocr_provider=ocr_provider,
+                    ocr_retries=ocr_retries,
+                    total_pages=total_pages,
+                )
         except Exception as e:
             logger.error(f"Error parsing PDF {file_path}: {type(e).__name__}: {e}")
             raise
         finally:
             if doc is not None:
                 doc.close()
-        return pages
 
     @staticmethod
     def _format_tables(tables: List[List[List[str]]]) -> str:

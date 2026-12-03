@@ -22,7 +22,8 @@ import { CollegeDocument, BulkUploadStage, DocumentStatusItem } from '@/types';
 
 const MAX_BATCH_FILES = 50;
 const UPLOAD_SUB_BATCH_SIZE = 1;
-const SEQUENTIAL_POLL_INTERVAL_MS = 2000;
+const SEQUENTIAL_POLL_INTERVAL_MS = 5000;
+const POLL_MAX_BACKOFF_MS = 30000;
 const SEQUENTIAL_MAX_WAIT_MS = 210000;
 const BATCH_STORAGE_KEY = 'campusmind_active_batch';
 const SUPPORTED_EXTENSIONS = new Set(['pdf', 'docx', 'doc', 'xlsx', 'xls', 'csv', 'txt']);
@@ -165,10 +166,17 @@ export default function DocumentsPage() {
   );
   const shouldPoll = hasActiveQueueJobs || hasActiveVaultJobs;
 
-  // Resilient interval polling: keeps running even if an individual poll fails or returns empty
+  // Resilient polling with exponential backoff on 502/network errors; stops when all jobs reach terminal states
   useEffect(() => {
     if (!shouldPoll) return;
     let cancelled = false;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let consecutiveErrors = 0;
+
+    const scheduleNext = (delayMs: number) => {
+      if (cancelled) return;
+      timerId = setTimeout(pollStatuses, delayMs);
+    };
 
     const pollStatuses = async () => {
       try {
@@ -178,6 +186,7 @@ export default function DocumentsPage() {
 
         if (activeQueueIds.length > 0) {
           const statuses: DocumentStatusItem[] = await api.getBulkDocumentStatus(activeQueueIds);
+          consecutiveErrors = 0;
           if (!cancelled && Array.isArray(statuses) && statuses.length > 0) {
             const byId = new Map(statuses.map((s) => [s.id, s]));
             let anyFinished = false;
@@ -209,17 +218,24 @@ export default function DocumentsPage() {
           }
         } else if (hasActiveVaultJobs) {
           await loadDocuments();
+          consecutiveErrors = 0;
         }
+        scheduleNext(SEQUENTIAL_POLL_INTERVAL_MS);
       } catch (e) {
-        console.error('Status polling error (retrying on next tick):', e);
+        consecutiveErrors += 1;
+        const backoffDelay = Math.min(
+          POLL_MAX_BACKOFF_MS,
+          SEQUENTIAL_POLL_INTERVAL_MS * Math.pow(2, consecutiveErrors)
+        );
+        console.warn(`Status polling transient error (retry in ${backoffDelay}ms):`, e);
+        scheduleNext(backoffDelay);
       }
     };
 
     pollStatuses();
-    const interval = setInterval(pollStatuses, 1500);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      if (timerId) clearTimeout(timerId);
     };
   }, [shouldPoll, hasActiveVaultJobs, loadDocuments]);
 
@@ -310,10 +326,16 @@ export default function DocumentsPage() {
 
   const waitForDocumentCompletion = async (documentId: string, localId: string) => {
     const deadline = Date.now() + SEQUENTIAL_MAX_WAIT_MS;
+    let consecutiveErrors = 0;
     while (Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, SEQUENTIAL_POLL_INTERVAL_MS));
+      const waitMs = Math.min(
+        POLL_MAX_BACKOFF_MS,
+        SEQUENTIAL_POLL_INTERVAL_MS * Math.pow(2, consecutiveErrors)
+      );
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
       try {
         const statuses: DocumentStatusItem[] = await api.getBulkDocumentStatus([documentId]);
+        consecutiveErrors = 0;
         const st = statuses[0];
         if (!st) continue;
         setQueue((prev) =>
@@ -321,7 +343,7 @@ export default function DocumentsPage() {
             item.localId === localId
               ? {
                   ...item,
-                  stage: st.stage,
+                  stage: st.stage === 'pending' ? 'processing' : st.stage,
                   detailStage: st.detail_stage || st.stage,
                   pageCount: st.page_count,
                   chunkCount: st.chunk_count,
@@ -334,7 +356,8 @@ export default function DocumentsPage() {
           return;
         }
       } catch (e) {
-        // Transient polling failure; continue until deadline
+        // Preserve last known status on transient 502/network errors and back off
+        consecutiveErrors += 1;
       }
     }
   };

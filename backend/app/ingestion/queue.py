@@ -1,18 +1,20 @@
 import threading
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
-from typing import Dict, Optional
+from typing import Dict, Set
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.logging import logger
 from app.database.session import SessionLocal
 from app.database.models import Document
-from app.ingestion.service import IngestionService
+from app.ingestion.service import IngestionService, DuplicateProcessingError
 
-# Single-worker bounded pool prevents OOM on 512MB instances during OCR/PDF ingestion
-_INGESTION_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="cm-ingest")
-_RECOVERY_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="cm-recover")
+# Configurable bounded worker pool (default 1) prevents OOM on 512MB instances
+_CONCURRENCY = max(1, int(settings.INGESTION_CONCURRENCY))
+_INGESTION_EXECUTOR = ThreadPoolExecutor(max_workers=_CONCURRENCY, thread_name_prefix="cm-ingest")
+_RECOVERY_EXECUTOR = ThreadPoolExecutor(max_workers=_CONCURRENCY, thread_name_prefix="cm-recover")
 _STAGE_LOCK = threading.Lock()
 _ACTIVE_STAGES: Dict[str, str] = {}
+_ENQUEUED_IDS: Set[str] = set()
 INGESTION_TIMEOUT_SECONDS = 180
 
 
@@ -21,6 +23,7 @@ def map_processing_stage(processing_status: str) -> str:
     mapping = {
         "uploaded": "pending",
         "processing": "processing",
+        "retryable": "processing",
         "indexed": "completed",
         "failed": "failed",
     }
@@ -47,6 +50,8 @@ def _execute_ingestion_task(document_id: str) -> None:
     db: Session = SessionLocal()
     try:
         IngestionService.process_document(db, document_id, stage_callback=set_document_stage)
+    except DuplicateProcessingError:
+        logger.info(f"Skipped duplicate ingestion execution for document {document_id}")
     except Exception as e:
         logger.error(f"Background ingestion failed for document {document_id}: {type(e).__name__}: {e}")
     finally:
@@ -71,26 +76,40 @@ def _run_isolated_ingestion(document_id: str) -> None:
                 db.commit()
         finally:
             db.close()
+    finally:
+        with _STAGE_LOCK:
+            _ENQUEUED_IDS.discard(str(document_id))
 
 
-def enqueue_document_ingestion(document_id: str) -> None:
-    """Submits a document ID to the bounded background ingestion worker pool."""
-    set_document_stage(document_id, "pending")
+def enqueue_document_ingestion(document_id: str) -> bool:
+    """Submits a document ID to the bounded background ingestion worker pool without duplicates."""
+    doc_key = str(document_id)
     if settings.ENVIRONMENT == "test":
-        _execute_ingestion_task(document_id)
-        return
-    _INGESTION_EXECUTOR.submit(_run_isolated_ingestion, document_id)
+        set_document_stage(doc_key, "pending")
+        _execute_ingestion_task(doc_key)
+        return True
+
+    with _STAGE_LOCK:
+        if doc_key in _ENQUEUED_IDS:
+            logger.info(f"Document {doc_key} is already queued for ingestion; skipping duplicate enqueue.")
+            return False
+        _ENQUEUED_IDS.add(doc_key)
+        _ACTIVE_STAGES[doc_key] = "pending"
+
+    _INGESTION_EXECUTOR.submit(_run_isolated_ingestion, doc_key)
+    return True
 
 
 def recover_pending_ingestions() -> int:
     """
-    Marks interrupted 'processing' jobs as failed (preventing OOM crash loops on restart)
-    and re-enqueues queued 'uploaded' documents.
+    Resumes interrupted 'processing' jobs from their last_processed_page checkpoint up to
+    INGESTION_MAX_JOB_RETRIES, and re-enqueues 'uploaded' and 'retryable' documents.
     """
     if settings.ENVIRONMENT == "test":
         return 0
     db: Session = SessionLocal()
     count = 0
+    max_retries = max(1, int(settings.INGESTION_MAX_JOB_RETRIES))
     try:
         interrupted_processing = (
             db.query(Document)
@@ -98,21 +117,43 @@ def recover_pending_ingestions() -> int:
             .all()
         )
         for doc in interrupted_processing:
-            logger.warning(f"Marking interrupted 'processing' document {doc.id} ({doc.title}) as failed to avoid restart loop")
-            doc.processing_status = "failed"
-            doc.error_message = "Processing interrupted by server restart (possible memory or timeout limit). Please retry."
+            retries = doc.retry_count or 0
+            if retries < max_retries:
+                doc.retry_count = retries + 1
+                doc.processing_status = "retryable"
+                doc.error_message = (
+                    f"Resuming from page {(doc.last_processed_page or 0) + 1} after restart "
+                    f"(attempt {doc.retry_count}/{max_retries})."
+                )
+                logger.warning(
+                    "[RECOVERY] Re-queuing interrupted document_id=%s title=%r last_page=%s retry=%s/%s",
+                    doc.id,
+                    doc.title,
+                    doc.last_processed_page or 0,
+                    doc.retry_count,
+                    max_retries,
+                )
+            else:
+                doc.processing_status = "failed"
+                doc.error_message = (
+                    f"Exceeded maximum retry attempts ({max_retries}) after server interruption."
+                )
+                logger.error(
+                    "[RECOVERY] Exhausted retries for document_id=%s title=%r",
+                    doc.id,
+                    doc.title,
+                )
         if interrupted_processing:
             db.commit()
 
-        queued_docs = (
+        recoverable_docs = (
             db.query(Document)
-            .filter(Document.processing_status == "uploaded")
+            .filter(Document.processing_status.in_(["uploaded", "retryable"]))
             .all()
         )
-        for doc in queued_docs:
-            logger.info(f"Recovering queued ingestion job for document {doc.id} ({doc.title})")
-            enqueue_document_ingestion(str(doc.id))
-            count += 1
+        for doc in recoverable_docs:
+            if enqueue_document_ingestion(str(doc.id)):
+                count += 1
     except Exception as e:
         logger.warning(f"Startup ingestion recovery skipped: {e}")
     finally:

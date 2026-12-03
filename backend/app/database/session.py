@@ -64,6 +64,16 @@ def init_db():
     except Exception as e:
         logger.warning(f"Profile credential column check skipped: {e}")
 
+    try:
+        doc_cols = {c["name"] for c in inspect(engine).get_columns("documents")}
+        with engine.begin() as conn:
+            if "last_processed_page" not in doc_cols:
+                conn.execute(text("ALTER TABLE documents ADD COLUMN last_processed_page INTEGER DEFAULT 0"))
+            if "retry_count" not in doc_cols:
+                conn.execute(text("ALTER TABLE documents ADD COLUMN retry_count INTEGER DEFAULT 0"))
+    except Exception as e:
+        logger.warning(f"Document checkpoint column check skipped: {e}")
+
 def get_db():
     db: Session = SessionLocal()
     try:

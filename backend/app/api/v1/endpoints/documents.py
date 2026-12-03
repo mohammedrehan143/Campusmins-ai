@@ -122,6 +122,8 @@ def _stage_uploaded_file(
         existing_doc.status = "active"
         existing_doc.processing_status = "uploaded"
         existing_doc.file_size_bytes = file_size
+        existing_doc.last_processed_page = 0
+        existing_doc.retry_count = 0
         existing_doc.error_message = None
         db.commit()
         db.refresh(existing_doc)
@@ -353,6 +355,7 @@ def bulk_retry_documents(
             continue
 
         doc.processing_status = "uploaded"
+        doc.retry_count = 0
         doc.error_message = None
         db.commit()
         db.refresh(doc)
