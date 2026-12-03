@@ -1,5 +1,6 @@
 import base64
 import csv
+import os
 import threading
 import httpx
 from typing import List, Optional, Callable
@@ -106,21 +107,26 @@ def _ocr_with_groq(png_bytes: bytes) -> str:
 
 
 def _ocr_png_bytes(png_bytes: bytes) -> str:
-    """Runs optional local RapidOCR if installed, then falls back to Gemini/Groq Vision OCR."""
+    """Runs optional local RapidOCR when enabled, then falls back to Groq/Gemini Vision OCR."""
     text = ""
-    try:
-        with _OCR_LOCK:
-            engine = _get_ocr_engine()
-            result = engine(png_bytes)
-            # Older RapidOCR releases return (lines, elapsed); current releases
-            # return a RapidOCROutput object with aligned boxes and text fields.
-            if isinstance(result, tuple) and len(result) == 2:
-                result = result[0]
-        text = _group_ocr_lines(result)
-    except ImportError:
-        pass
-    except Exception as e:
-        logger.warning(f"Local RapidOCR failed: {e}")
+    # Skip heavy local ONNX RapidOCR on memory-constrained Render instances to avoid 512MB OOM crashes.
+    use_local_ocr = os.getenv("RENDER", "").lower() != "true" and os.getenv("ENABLE_LOCAL_OCR", "true").lower() != "false"
+    if use_local_ocr:
+        try:
+            with _OCR_LOCK:
+                engine = _get_ocr_engine()
+                result = engine(png_bytes)
+                # Older RapidOCR releases return (lines, elapsed); current releases
+                # return a RapidOCROutput object with aligned boxes and text fields.
+                if isinstance(result, tuple) and len(result) == 2:
+                    result = result[0]
+            text = _group_ocr_lines(result)
+        except ImportError:
+            pass
+        except Exception as e:
+            logger.warning(f"Local RapidOCR failed: {e}")
+    else:
+        logger.info("[INGESTION] Skipping local RapidOCR in cloud/low-memory runtime; using Vision OCR fallback")
 
     if len(text.strip()) >= 20:
         return text.strip()
@@ -204,8 +210,10 @@ class DocumentParser:
                     if on_ocr_start and not ocr_notified:
                         on_ocr_start()
                         ocr_notified = True
-                    pix = page.get_pixmap(dpi=220)
+                    render_dpi = 150 if os.getenv("RENDER", "").lower() == "true" else 220
+                    pix = page.get_pixmap(dpi=render_dpi)
                     png_bytes = pix.tobytes("png")
+                    del pix
                     ocr_text = _ocr_png_bytes(png_bytes)
                     if ocr_text:
                         text = f"{text}\n{ocr_text}".strip() if text else ocr_text

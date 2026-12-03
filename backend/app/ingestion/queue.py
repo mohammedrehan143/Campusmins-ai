@@ -84,20 +84,33 @@ def enqueue_document_ingestion(document_id: str) -> None:
 
 def recover_pending_ingestions() -> int:
     """
-    Re-enqueues documents interrupted in 'uploaded' or 'processing' across server restarts.
+    Marks interrupted 'processing' jobs as failed (preventing OOM crash loops on restart)
+    and re-enqueues queued 'uploaded' documents.
     """
     if settings.ENVIRONMENT == "test":
         return 0
     db: Session = SessionLocal()
     count = 0
     try:
-        stuck_docs = (
+        interrupted_processing = (
             db.query(Document)
-            .filter(Document.processing_status.in_(["uploaded", "processing"]))
+            .filter(Document.processing_status == "processing")
             .all()
         )
-        for doc in stuck_docs:
-            logger.info(f"Recovering interrupted ingestion job for document {doc.id} ({doc.title})")
+        for doc in interrupted_processing:
+            logger.warning(f"Marking interrupted 'processing' document {doc.id} ({doc.title}) as failed to avoid restart loop")
+            doc.processing_status = "failed"
+            doc.error_message = "Processing interrupted by server restart (possible memory or timeout limit). Please retry."
+        if interrupted_processing:
+            db.commit()
+
+        queued_docs = (
+            db.query(Document)
+            .filter(Document.processing_status == "uploaded")
+            .all()
+        )
+        for doc in queued_docs:
+            logger.info(f"Recovering queued ingestion job for document {doc.id} ({doc.title})")
             enqueue_document_ingestion(str(doc.id))
             count += 1
     except Exception as e:
