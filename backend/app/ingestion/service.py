@@ -319,14 +319,38 @@ class IngestionService:
             failed_doc = db.query(Document).filter(Document.id == document_id).first()
             if failed_doc:
                 current_retries = failed_doc.retry_count or 0
-                if is_retryable and current_retries < settings.INGESTION_MAX_JOB_RETRIES:
-                    failed_doc.processing_status = "retryable"
+                target_status = (
+                    "retryable"
+                    if is_retryable and current_retries < settings.INGESTION_MAX_JOB_RETRIES
+                    else "failed"
+                )
+                if target_status == "retryable":
                     failed_doc.retry_count = current_retries + 1
-                else:
-                    failed_doc.processing_status = "failed"
+                failed_doc.processing_status = target_status
                 failed_doc.error_message = str(e)
-                db.commit()
-                db.refresh(failed_doc)
+                try:
+                    db.commit()
+                    db.refresh(failed_doc)
+                except Exception as db_exc:
+                    db.rollback()
+                    logger.warning(
+                        "[INGESTION] Failed to persist status=%s (%s); falling back to failed",
+                        target_status,
+                        type(db_exc).__name__,
+                    )
+                    fallback_doc = db.query(Document).filter(Document.id == document_id).first()
+                    if fallback_doc:
+                        fallback_doc.processing_status = "failed"
+                        fallback_doc.error_message = str(e)
+                        db.commit()
+                        db.refresh(fallback_doc)
+                        target_status = "failed"
+                logger.info(
+                    "[INGESTION] Final status document_id=%s status=%s retry_count=%s",
+                    document_id,
+                    target_status,
+                    failed_doc.retry_count,
+                )
             notify("failed" if not is_retryable else "retryable")
             raise e
         finally:

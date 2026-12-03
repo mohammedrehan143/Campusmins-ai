@@ -95,7 +95,9 @@ def enqueue_document_ingestion(document_id: str) -> bool:
             return False
         _ENQUEUED_IDS.add(doc_key)
         _ACTIVE_STAGES[doc_key] = "pending"
+        queue_len = len(_ENQUEUED_IDS)
 
+    logger.info("[QUEUE] Enqueued document_id=%s queue_length=%s", doc_key, queue_len)
     _INGESTION_EXECUTOR.submit(_run_isolated_ingestion, doc_key)
     return True
 

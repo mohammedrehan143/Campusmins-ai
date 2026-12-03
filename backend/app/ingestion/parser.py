@@ -9,6 +9,7 @@ import httpx
 from typing import Iterator, List, Optional, Callable, Tuple
 from app.core.config import settings
 from app.core.logging import logger
+from app.services.groq_rate_limiter import groq_rate_limiter
 
 _OCR_LOCK = threading.Lock()
 _OCR_ENGINE = None
@@ -76,7 +77,8 @@ def _parse_retry_after(header_value: Optional[str]) -> Optional[float]:
     try:
         seconds = float(header_value.strip())
         if seconds > 0:
-            return min(seconds, float(settings.GROQ_OCR_MAX_DELAY_SECONDS))
+            max_backoff = float(getattr(settings, "GROQ_MAX_BACKOFF", settings.GROQ_OCR_MAX_DELAY_SECONDS))
+            return min(seconds, max_backoff)
     except (TypeError, ValueError):
         return None
     return None
@@ -109,7 +111,8 @@ def _prepare_ocr_image(png_bytes: bytes) -> Tuple[bytes, str]:
 
 def _ocr_with_groq(png_bytes: bytes) -> Tuple[str, int, Optional[str]]:
     """
-    Uses Groq Vision API with bounded exponential backoff, jitter, and Retry-After handling.
+    Uses Groq Vision API via the shared GroqRateLimiter with bounded exponential
+    backoff, jitter, and Retry-After handling.
     Returns (extracted_text, retries_used, error_reason).
     """
     if not settings.GROQ_API_KEY or settings.GROQ_API_KEY == "your_groq_api_key_here":
@@ -119,9 +122,9 @@ def _ocr_with_groq(png_bytes: bytes) -> Tuple[str, int, Optional[str]]:
     b64 = base64.b64encode(img_bytes).decode("ascii")
     del img_bytes
 
-    max_retries = max(0, int(settings.GROQ_OCR_MAX_RETRIES))
-    base_delay = max(0.1, float(settings.GROQ_OCR_BASE_DELAY_SECONDS))
-    max_delay = max(base_delay, float(settings.GROQ_OCR_MAX_DELAY_SECONDS))
+    max_retries = max(0, int(getattr(settings, "GROQ_MAX_RETRIES", settings.GROQ_OCR_MAX_RETRIES)))
+    initial_backoff = max(0.5, float(getattr(settings, "GROQ_INITIAL_BACKOFF", settings.GROQ_OCR_BASE_DELAY_SECONDS)))
+    max_backoff = max(initial_backoff, float(getattr(settings, "GROQ_MAX_BACKOFF", settings.GROQ_OCR_MAX_DELAY_SECONDS)))
     timeout = float(settings.GROQ_OCR_TIMEOUT_SECONDS)
 
     last_error = "unknown"
@@ -130,33 +133,34 @@ def _ocr_with_groq(png_bytes: bytes) -> Tuple[str, int, Optional[str]]:
     with httpx.Client(timeout=timeout) as client:
         for attempt in range(max_retries + 1):
             try:
-                res = client.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {settings.GROQ_API_KEY}",
-                        "Content-Type": "application/json",
-                    },
-                    json={
-                        "model": settings.GROQ_VISION_MODEL,
-                        "messages": [
-                            {
-                                "role": "user",
-                                "content": [
-                                    {
-                                        "type": "text",
-                                        "text": "Perform verbatim OCR on this scanned document. Preserve all printed text, labels, tables, numbers, currency amounts, dates, certificate numbers, and issuing authorities. Do not summarize or omit anything.",
-                                    },
-                                    {
-                                        "type": "image_url",
-                                        "image_url": {"url": f"data:{mime_type};base64,{b64}"},
-                                    },
-                                ],
-                            }
-                        ],
-                        "temperature": 0.0,
-                        "max_completion_tokens": 4096,
-                    },
-                )
+                with groq_rate_limiter.slot():
+                    res = client.post(
+                        "https://api.groq.com/openai/v1/chat/completions",
+                        headers={
+                            "Authorization": f"Bearer {settings.GROQ_API_KEY}",
+                            "Content-Type": "application/json",
+                        },
+                        json={
+                            "model": settings.GROQ_VISION_MODEL,
+                            "messages": [
+                                {
+                                    "role": "user",
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "Perform verbatim OCR on this scanned document. Preserve all printed text, labels, tables, numbers, currency amounts, dates, certificate numbers, and issuing authorities. Do not summarize or omit anything.",
+                                        },
+                                        {
+                                            "type": "image_url",
+                                            "image_url": {"url": f"data:{mime_type};base64,{b64}"},
+                                        },
+                                    ],
+                                }
+                            ],
+                            "temperature": 0.0,
+                            "max_completion_tokens": 4096,
+                        },
+                    )
 
                 if res.status_code == 200:
                     payload = res.json()
@@ -168,25 +172,45 @@ def _ocr_with_groq(png_bytes: bytes) -> Tuple[str, int, Optional[str]]:
                         return (choice.get("message", {}).get("content") or "").strip(), retries_used, None
                     return "", retries_used, None
 
-                if res.status_code == 429 or 500 <= res.status_code < 600:
+                if res.status_code in (401, 403):
+                    last_error = f"http_{res.status_code}_auth"
+                    logger.error(
+                        "[OCR] provider=groq auth_error status=%s (not retrying)",
+                        res.status_code,
+                    )
+                    break
+
+                if res.status_code in (429, 500, 502, 503, 504):
                     last_error = f"http_{res.status_code}"
                     if attempt < max_retries:
-                        retry_after = _parse_retry_after(res.headers.get("Retry-After"))
-                        delay = retry_after if retry_after is not None else min(
-                            max_delay, base_delay * (2 ** attempt) + random.uniform(0.0, 0.5 * base_delay)
-                        )
+                        retry_after = _parse_retry_after(res.headers.get("Retry-After")) if res.status_code == 429 else None
+                        used_retry_after = retry_after is not None
+                        if used_retry_after:
+                            delay = max(0.5, retry_after)
+                        else:
+                            delay = min(
+                                max_backoff,
+                                initial_backoff * (2 ** attempt) + random.uniform(0.5, 0.5 * initial_backoff + 0.5),
+                            )
                         retries_used += 1
+                        groq_rate_limiter.notify_rate_limit(delay)
                         logger.warning(
-                            "[OCR] provider=groq status=%s attempt=%s/%s delay_s=%.2f retry_after=%s",
+                            "[OCR] provider=groq status=%s attempt=%s/%s delay_s=%.2f used_retry_after=%s queue_length=%s",
                             res.status_code,
                             attempt + 1,
                             max_retries + 1,
                             delay,
-                            retry_after,
+                            used_retry_after,
+                            groq_rate_limiter.queue_length,
                         )
                         time.sleep(delay)
                         continue
-                    logger.warning("[OCR] provider=groq exhausted retries status=%s retries=%s", res.status_code, retries_used)
+                    logger.warning(
+                        "[OCR] provider=groq exhausted_retries status=%s retries=%s queue_length=%s",
+                        res.status_code,
+                        retries_used,
+                        groq_rate_limiter.queue_length,
+                    )
                     break
 
                 last_error = f"http_{res.status_code}"
@@ -196,18 +220,22 @@ def _ocr_with_groq(png_bytes: bytes) -> Tuple[str, int, Optional[str]]:
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 last_error = type(exc).__name__
                 if attempt < max_retries:
-                    delay = min(max_delay, base_delay * (2 ** attempt) + random.uniform(0.0, 0.5 * base_delay))
+                    delay = min(
+                        max_backoff,
+                        initial_backoff * (2 ** attempt) + random.uniform(0.5, 0.5 * initial_backoff + 0.5),
+                    )
                     retries_used += 1
                     logger.warning(
-                        "[OCR] provider=groq error=%s attempt=%s/%s delay_s=%.2f",
+                        "[OCR] provider=groq error=%s attempt=%s/%s delay_s=%.2f used_retry_after=False queue_length=%s",
                         last_error,
                         attempt + 1,
                         max_retries + 1,
                         delay,
+                        groq_rate_limiter.queue_length,
                     )
                     time.sleep(delay)
                     continue
-                logger.warning("[OCR] provider=groq exhausted retries error=%s retries=%s", last_error, retries_used)
+                logger.warning("[OCR] provider=groq exhausted_retries error=%s retries=%s", last_error, retries_used)
                 break
             except Exception as exc:
                 last_error = type(exc).__name__
@@ -252,6 +280,7 @@ def _ocr_png_bytes_with_meta(png_bytes: bytes) -> Tuple[str, str, int]:
     groq_text, groq_retries, groq_err = _ocr_with_groq(png_bytes)
     total_retries += groq_retries
     if len(groq_text) >= 20:
+        logger.info("[OCR] selected_provider=groq_vision retries=%s", total_retries)
         return groq_text, "groq_vision", total_retries
     if groq_err and groq_err != "not_configured":
         provider_errors.append(f"groq:{groq_err}")
@@ -270,6 +299,7 @@ def _ocr_png_bytes_with_meta(png_bytes: bytes) -> Tuple[str, str, int]:
             del img_bytes
             vision_text = (resp.text or "").strip()
             if len(vision_text) > len(text.strip()):
+                logger.info("[OCR] selected_provider=gemini_vision retries=%s", total_retries)
                 return vision_text, "gemini_vision", total_retries
         except Exception as e:
             logger.warning("[OCR] provider=gemini_vision failed error=%s", type(e).__name__)
@@ -385,7 +415,7 @@ class DocumentParser:
                 ocr_provider = "none"
                 ocr_retries = 0
 
-                # Trigger OCR if selectable text is absent/minimal on an image or vector-rendered page
+                # Trigger OCR only when native PDF selectable text is absent/minimal
                 if len(text) < 30 and (len(page.get_images()) > 0 or len(page.get_drawings()) > 0 or len(text) == 0):
                     if on_ocr_start and not ocr_notified:
                         on_ocr_start()
@@ -406,6 +436,8 @@ class DocumentParser:
                     if ocr_text:
                         text = f"{text}\n{ocr_text}".strip() if text else ocr_text
                         used_ocr = True
+                else:
+                    ocr_provider = "native_pdf"
 
                 tables = []
                 try:

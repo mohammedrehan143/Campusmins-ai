@@ -162,11 +162,14 @@ def test_groq_429_retries_with_retry_after_and_succeeds(monkeypatch):
     import httpx
     from app.core.config import settings
     from app.ingestion.parser import _ocr_with_groq
+    from app.services.groq_rate_limiter import groq_rate_limiter
 
+    groq_rate_limiter.reset()
+    groq_rate_limiter.configure(max_concurrent=1, min_interval_seconds=0.0)
     monkeypatch.setattr(settings, "GROQ_API_KEY", "test-groq-key")
-    monkeypatch.setattr(settings, "GROQ_OCR_MAX_RETRIES", 2)
-    monkeypatch.setattr(settings, "GROQ_OCR_BASE_DELAY_SECONDS", 0.01)
-    monkeypatch.setattr(settings, "GROQ_OCR_MAX_DELAY_SECONDS", 0.05)
+    monkeypatch.setattr(settings, "GROQ_MAX_RETRIES", 2)
+    monkeypatch.setattr(settings, "GROQ_INITIAL_BACKOFF", 0.01)
+    monkeypatch.setattr(settings, "GROQ_MAX_BACKOFF", 5.0)
 
     sleep_calls = []
     monkeypatch.setattr("app.ingestion.parser.time.sleep", lambda s: sleep_calls.append(s))
@@ -195,17 +198,21 @@ def test_groq_429_retries_with_retry_after_and_succeeds(monkeypatch):
         def post(self, *args, **kwargs):
             attempts["count"] += 1
             if attempts["count"] == 1:
-                return FakeResponse(429, headers={"Retry-After": "0.02"})
+                return FakeResponse(429, headers={"Retry-After": "1.5"})
             return FakeResponse(200, payload={"choices": [{"message": {"content": "Extracted scanned policy text with 75% attendance."}}]})
 
     monkeypatch.setattr(httpx, "Client", FakeClient)
 
-    text, retries, err = _ocr_with_groq(b"fake-png")
-    assert err is None
-    assert retries == 1
-    assert len(sleep_calls) == 1
-    assert sleep_calls[0] == pytest.approx(0.02, abs=0.005)
-    assert "75% attendance" in text
+    try:
+        text, retries, err = _ocr_with_groq(b"fake-png")
+        assert err is None
+        assert retries == 1
+        assert len(sleep_calls) == 1
+        assert sleep_calls[0] == pytest.approx(1.5, abs=0.01)
+        assert "75% attendance" in text
+    finally:
+        groq_rate_limiter.configure(None, None)
+        groq_rate_limiter.reset()
 
 
 def test_ocr_provider_failure_marks_retryable_then_failed(db_session, tmp_path, monkeypatch):
@@ -214,6 +221,10 @@ def test_ocr_provider_failure_marks_retryable_then_failed(db_session, tmp_path, 
     from app.core.config import settings
     from app.database.models import Document
     from app.ingestion.parser import OCRProviderError
+    from app.services.groq_rate_limiter import groq_rate_limiter
+
+    groq_rate_limiter.reset()
+    groq_rate_limiter.configure(max_concurrent=1, min_interval_seconds=0.0)
 
     pdf_path = tmp_path / "scanned_fail.pdf"
     src = pymupdf.open()
@@ -231,8 +242,9 @@ def test_ocr_provider_failure_marks_retryable_then_failed(db_session, tmp_path, 
     monkeypatch.setenv("ENABLE_LOCAL_OCR", "false")
     monkeypatch.setattr(settings, "GROQ_API_KEY", "test-groq-key")
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
-    monkeypatch.setattr(settings, "GROQ_OCR_MAX_RETRIES", 1)
-    monkeypatch.setattr(settings, "GROQ_OCR_BASE_DELAY_SECONDS", 0.01)
+    monkeypatch.setattr(settings, "GROQ_MAX_RETRIES", 1)
+    monkeypatch.setattr(settings, "GROQ_INITIAL_BACKOFF", 0.01)
+    monkeypatch.setattr(settings, "GROQ_MAX_BACKOFF", 0.05)
     monkeypatch.setattr(settings, "INGESTION_MAX_JOB_RETRIES", 1)
     monkeypatch.setattr("app.ingestion.parser.time.sleep", lambda _s: None)
 
@@ -267,19 +279,23 @@ def test_ocr_provider_failure_marks_retryable_then_failed(db_session, tmp_path, 
     db_session.add(db_doc)
     db_session.commit()
 
-    with pytest.raises(OCRProviderError):
-        IngestionService.process_document(db_session, "doc-ocr-fail")
+    try:
+        with pytest.raises(OCRProviderError):
+            IngestionService.process_document(db_session, "doc-ocr-fail")
 
-    db_session.refresh(db_doc)
-    assert db_doc.processing_status == "retryable"
-    assert db_doc.retry_count == 1
+        db_session.refresh(db_doc)
+        assert db_doc.processing_status == "retryable"
+        assert db_doc.retry_count == 1
 
-    # Second failure exhausts INGESTION_MAX_JOB_RETRIES=1 -> permanent failed
-    with pytest.raises(OCRProviderError):
-        IngestionService.process_document(db_session, "doc-ocr-fail")
+        # Second failure exhausts INGESTION_MAX_JOB_RETRIES=1 -> permanent failed
+        with pytest.raises(OCRProviderError):
+            IngestionService.process_document(db_session, "doc-ocr-fail")
 
-    db_session.refresh(db_doc)
-    assert db_doc.processing_status == "failed"
+        db_session.refresh(db_doc)
+        assert db_doc.processing_status == "failed"
+    finally:
+        groq_rate_limiter.configure(None, None)
+        groq_rate_limiter.reset()
 
 
 def test_interrupted_ingestion_resumes_from_checkpoint_and_is_idempotent(db_session, tmp_path, monkeypatch):
@@ -421,3 +437,191 @@ def test_startup_recovery_resumes_interrupted_processing_up_to_limit(db_session,
     assert doc1.processing_status == "retryable"
     assert doc1.retry_count == 1
     assert doc2.processing_status == "failed"
+
+
+def test_shared_groq_rate_limiter_serializes_concurrent_calls():
+    import threading
+    import time
+    from app.services.groq_rate_limiter import GroqRateLimiter
+
+    limiter = GroqRateLimiter(max_concurrent=1, min_interval_seconds=0.05)
+    active = {"now": 0, "max_seen": 0}
+    timestamps = []
+    lock = threading.Lock()
+
+    def worker():
+        with limiter.slot():
+            with lock:
+                active["now"] += 1
+                active["max_seen"] = max(active["max_seen"], active["now"])
+                timestamps.append(time.monotonic())
+            time.sleep(0.02)
+            with lock:
+                active["now"] -= 1
+
+    threads = [threading.Thread(target=worker) for _ in range(3)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert active["max_seen"] == 1
+    assert len(timestamps) == 3
+    timestamps.sort()
+    assert timestamps[1] - timestamps[0] >= 0.04
+    assert timestamps[2] - timestamps[1] >= 0.04
+
+
+def test_groq_500_retries_and_401_does_not_retry(monkeypatch):
+    import httpx
+    from app.core.config import settings
+    from app.ingestion.parser import _ocr_with_groq
+    from app.services.groq_rate_limiter import groq_rate_limiter
+
+    groq_rate_limiter.reset()
+    groq_rate_limiter.configure(max_concurrent=1, min_interval_seconds=0.0)
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "test-groq-key")
+    monkeypatch.setattr(settings, "GROQ_MAX_RETRIES", 3)
+    monkeypatch.setattr(settings, "GROQ_INITIAL_BACKOFF", 0.01)
+    monkeypatch.setattr(settings, "GROQ_MAX_BACKOFF", 0.05)
+    monkeypatch.setattr("app.ingestion.parser.time.sleep", lambda _s: None)
+
+    try:
+        # HTTP 500 should retry and succeed when Groq recovers
+        attempts = {"count": 0}
+
+        class Recover500Client:
+            def __init__(self, **kwargs):
+                pass
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def post(self, *args, **kwargs):
+                attempts["count"] += 1
+                if attempts["count"] <= 2:
+                    return type("Resp", (), {"status_code": 500, "headers": {}})()
+                return type("Resp", (), {
+                    "status_code": 200,
+                    "headers": {},
+                    "json": lambda self: {"choices": [{"message": {"content": "Recovered after 500 error on page 1."}}]},
+                })()
+
+        monkeypatch.setattr(httpx, "Client", Recover500Client)
+        text, retries, err = _ocr_with_groq(b"fake-png")
+        assert err is None
+        assert retries == 2
+        assert "Recovered after 500" in text
+
+        # HTTP 401 should NOT retry
+        auth_attempts = {"count": 0}
+
+        class Auth401Client:
+            def __init__(self, **kwargs):
+                pass
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def post(self, *args, **kwargs):
+                auth_attempts["count"] += 1
+                return type("Resp", (), {"status_code": 401, "headers": {}})()
+
+        monkeypatch.setattr(httpx, "Client", Auth401Client)
+        text2, retries2, err2 = _ocr_with_groq(b"fake-png")
+        assert auth_attempts["count"] == 1
+        assert retries2 == 0
+        assert err2 == "http_401_auth"
+        assert text2 == ""
+    finally:
+        groq_rate_limiter.configure(None, None)
+        groq_rate_limiter.reset()
+
+
+def test_native_pdf_bypasses_vision_ocr(db_session, tmp_path, monkeypatch):
+    import pymupdf
+    from app.database.models import Document
+    from app.ingestion import parser
+
+    pdf_path = tmp_path / "native_text.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((50, 72), "Section 1.1 Native Text\nStudents must maintain 75% attendance across all registered courses.")
+    doc.save(str(pdf_path))
+    doc.close()
+
+    ocr_called = {"count": 0}
+    monkeypatch.setattr(parser, "_ocr_png_bytes_with_meta", lambda *_a, **_kw: (ocr_called.__setitem__("count", ocr_called["count"] + 1) or ("", "none", 0)))
+
+    db_doc = Document(
+        id="doc-native-bypass",
+        title="Native Bypass",
+        filename="native_text.pdf",
+        file_type="pdf",
+        storage_path=str(pdf_path),
+        document_category="academic_regulations",
+        academic_year="2025-2026",
+        version="1.0",
+        status="active",
+        processing_status="uploaded",
+        checksum="chk-native",
+    )
+    db_session.add(db_doc)
+    db_session.commit()
+
+    res = IngestionService.process_document(db_session, "doc-native-bypass")
+    assert res.processing_status == "indexed"
+    assert ocr_called["count"] == 0
+
+
+def test_one_failed_document_does_not_interrupt_other_documents(db_session, tmp_path, monkeypatch):
+    import pymupdf
+    from app.database.models import Document
+    from app.ingestion import queue
+
+    monkeypatch.setattr(queue, "SessionLocal", lambda: db_session)
+    monkeypatch.setattr(db_session, "close", lambda: None)
+
+    good_pdf = tmp_path / "good.pdf"
+    doc = pymupdf.open()
+    doc.new_page().insert_text((50, 72), "Section 1.1 Valid Policy\nThis valid policy document should index cleanly.")
+    doc.save(str(good_pdf))
+    doc.close()
+
+    bad_doc = Document(
+        id="doc-bad-missing",
+        title="Missing File",
+        filename="missing.pdf",
+        file_type="pdf",
+        storage_path=str(tmp_path / "does_not_exist.pdf"),
+        document_category="general",
+        academic_year="2025-2026",
+        version="1.0",
+        status="active",
+        processing_status="uploaded",
+        checksum="chk-bad",
+    )
+    good_doc = Document(
+        id="doc-good-after-bad",
+        title="Good Policy",
+        filename="good.pdf",
+        file_type="pdf",
+        storage_path=str(good_pdf),
+        document_category="general",
+        academic_year="2025-2026",
+        version="1.0",
+        status="active",
+        processing_status="uploaded",
+        checksum="chk-good",
+    )
+    db_session.add_all([bad_doc, good_doc])
+    db_session.commit()
+
+    # Run via queue task runner; failure on bad_doc must not prevent good_doc from indexing
+    queue._execute_ingestion_task("doc-bad-missing")
+    queue._execute_ingestion_task("doc-good-after-bad")
+
+    db_session.refresh(bad_doc)
+    db_session.refresh(good_doc)
+    assert bad_doc.processing_status == "failed"
+    assert good_doc.processing_status == "indexed"

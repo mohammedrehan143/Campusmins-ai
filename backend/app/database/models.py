@@ -80,7 +80,7 @@ class Document(Base):
     version = Column(String(50), default="1.0")
     effective_date = Column(Date, nullable=True)
     status = Column(String(50), nullable=False, default="active")  # active, superseded, draft, archived
-    processing_status = Column(String(50), nullable=False, default="uploaded")  # uploaded, processing, indexed, failed
+    processing_status = Column(String(50), nullable=False, default="uploaded")  # uploaded, processing, retryable, indexed, failed
     checksum = Column(String(128), nullable=False)
     file_size_bytes = Column(BigInteger, default=0)
     chunk_count = Column(Integer, default=0)

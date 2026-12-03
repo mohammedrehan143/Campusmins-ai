@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.config import settings
 from app.core.logging import logger
+from app.services.groq_rate_limiter import groq_rate_limiter
 
 
 class GroqAnswerClient:
@@ -28,12 +29,13 @@ class GroqAnswerClient:
 
         try:
             client = GroqAnswerClient._new_client(api_key)
-            response = client.chat.completions.create(
-                model=settings.GROQ_MODEL,
-                messages=messages,
-                temperature=0.1,
-                max_completion_tokens=settings.GROQ_MAX_COMPLETION_TOKENS,
-            )
+            with groq_rate_limiter.slot():
+                response = client.chat.completions.create(
+                    model=settings.GROQ_MODEL,
+                    messages=messages,
+                    temperature=0.1,
+                    max_completion_tokens=settings.GROQ_MAX_COMPLETION_TOKENS,
+                )
             choices = getattr(response, "choices", None) or []
             if not choices:
                 logger.warning("[GROQ] Completion returned no choices")
