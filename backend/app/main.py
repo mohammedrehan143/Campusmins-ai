@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import threading
 from fastapi import FastAPI, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -12,11 +13,7 @@ from app.ingestion.queue import recover_pending_ingestions
 from app.api.v1.router import api_router
 from app.api.v1.endpoints.health import health_check
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Startup
-    setup_logging()
-    logger.info(f"Starting {settings.PROJECT_NAME} v{settings.VERSION}")
+def _run_startup_tasks() -> None:
     try:
         init_db()
         logger.info("Database schemas verified.")
@@ -25,6 +22,14 @@ async def lifespan(app: FastAPI):
             logger.info(f"Recovered {recovered} interrupted ingestion job(s) on startup.")
     except Exception as e:
         logger.error(f"Database initialization deferred: {e}. Starting in resilient mode.")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup: run DB verification and recovery asynchronously so uvicorn binds $PORT immediately
+    setup_logging()
+    logger.info(f"Starting {settings.PROJECT_NAME} v{settings.VERSION}")
+    threading.Thread(target=_run_startup_tasks, name="cm-startup", daemon=True).start()
     yield
     # Shutdown
     logger.info(f"Shutting down {settings.PROJECT_NAME}")

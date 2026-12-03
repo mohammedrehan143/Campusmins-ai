@@ -24,7 +24,11 @@ def get_database_url() -> str:
 db_url = get_database_url()
 is_sqlite = db_url.startswith("sqlite")
 
-connect_args = {"check_same_thread": False} if is_sqlite else {"options": "-csearch_path=campusmind,public,extensions"}
+connect_args = (
+    {"check_same_thread": False}
+    if is_sqlite
+    else {"options": "-csearch_path=campusmind,public,extensions", "connect_timeout": 10}
+)
 engine_kwargs = {
     "connect_args": connect_args,
     "echo": False,
