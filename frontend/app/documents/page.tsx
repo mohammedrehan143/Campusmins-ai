@@ -84,6 +84,8 @@ export default function DocumentsPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [isLoading, setIsLoading] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [userRole, setUserRole] = useState<'student' | 'faculty' | 'department_admin' | 'super_admin'>('student');
+  const canUpload = userRole === 'faculty' || userRole === 'department_admin' || userRole === 'super_admin';
 
   // Bulk Upload State
   const [queue, setQueue] = useState<QueuedUploadItem[]>([]);
@@ -108,8 +110,23 @@ export default function DocumentsPage() {
     }
   }, []);
 
-  // Load documents and restore any persisted server-tracked batch items on mount
+  // Load documents, sync role, and restore any persisted server-tracked batch items on mount
   useEffect(() => {
+    const syncRole = () => {
+      if (typeof window === 'undefined') return;
+      try {
+        const savedUser = localStorage.getItem('campusmind_user');
+        if (savedUser) {
+          const parsed = JSON.parse(savedUser);
+          if (parsed?.role) setUserRole(parsed.role);
+        } else {
+          setUserRole('student');
+        }
+      } catch (e) {}
+    };
+    syncRole();
+    window.addEventListener('roleChanged', syncRole);
+
     loadDocuments();
     if (typeof window !== 'undefined') {
       try {
@@ -122,6 +139,7 @@ export default function DocumentsPage() {
         }
       } catch (e) {}
     }
+    return () => window.removeEventListener('roleChanged', syncRole);
   }, [loadDocuments]);
 
   // Persist server-backed items across refreshes
@@ -289,6 +307,10 @@ export default function DocumentsPage() {
   };
 
   const uploadSubBatch = async (itemsToUpload: QueuedUploadItem[]) => {
+    if (!canUpload) {
+      setBatchError('Upload requires Faculty, Dept Admin, or Super Admin role. Switch your role in the Menu.');
+      return;
+    }
     const uploadable = itemsToUpload.filter((i) => i.file);
     if (uploadable.length === 0) return;
 
@@ -578,13 +600,15 @@ export default function DocumentsPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => setShowUploadModal(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white font-medium text-xs hover:bg-indigo-700 transition shadow-sm"
-        >
-          <Upload className="h-4 w-4" />
-          Bulk Upload & Ingest {processingCount > 0 ? `(${processingCount} running)` : ''}
-        </button>
+        {canUpload && (
+          <button
+            onClick={() => setShowUploadModal(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white font-medium text-xs hover:bg-indigo-700 transition shadow-sm"
+          >
+            <Upload className="h-4 w-4" />
+            Bulk Upload & Ingest {processingCount > 0 ? `(${processingCount} running)` : ''}
+          </button>
+        )}
       </div>
 
       {/* Filter and Search Bar */}
