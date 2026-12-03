@@ -176,6 +176,8 @@ class IngestionService:
             total_ocr_retries = 0
             total_chunks_now = 0
             extracted_chars_now = 0
+            provider_counts = {"native": 0, "rapidocr": 0, "groq": 0, "gemini": 0, "other": 0}
+            peak_rss_mb = _get_rss_mb() or 0.0
 
             # Process page-by-page incrementally so large PDFs stay bounded in memory
             for page in DocumentParser.iter_pages(
@@ -191,6 +193,20 @@ class IngestionService:
                 page_chars = IngestionService._validate_page_text(page, doc.title)
                 extracted_chars_now += page_chars
                 total_ocr_retries += page.ocr_retries
+                prov = (page.ocr_provider or "").lower()
+                if prov.startswith("native"):
+                    provider_counts["native"] += 1
+                elif prov == "rapidocr":
+                    provider_counts["rapidocr"] += 1
+                elif prov.startswith("groq"):
+                    provider_counts["groq"] += 1
+                elif prov.startswith("gemini"):
+                    provider_counts["gemini"] += 1
+                else:
+                    provider_counts["other"] += 1
+                cur_rss = _get_rss_mb() or 0.0
+                if cur_rss > peak_rss_mb:
+                    peak_rss_mb = cur_rss
 
                 logger.info(
                     "[INGESTION] stage=extract document_id=%s filename=%r page=%s/%s ocr_provider=%s ocr_retries=%s chars=%s rss_mb=%s",
@@ -302,15 +318,19 @@ class IngestionService:
             notify("completed")
             duration_ms = int((time.monotonic() - started_at) * 1000)
             logger.info(
-                "[INGESTION] Indexed document_id=%s filename=%r pages=%s processed_now=%s chunks=%s ocr_retries=%s duration_ms=%s rss_mb=%s",
+                "[INGESTION] Indexed document_id=%s filename=%r pages=%s processed_now=%s chunks=%s native_pages=%s rapidocr_pages=%s groq_pages=%s gemini_pages=%s ocr_retries=%s duration_ms=%s peak_rss_mb=%s",
                 doc.id,
                 doc.filename,
                 doc.page_count,
                 pages_processed_now,
                 persisted_count,
+                provider_counts["native"],
+                provider_counts["rapidocr"],
+                provider_counts["groq"],
+                provider_counts["gemini"],
                 total_ocr_retries,
                 duration_ms,
-                _get_rss_mb(),
+                peak_rss_mb,
             )
             return doc
 

@@ -32,7 +32,7 @@ class OCRProviderError(RuntimeError):
 
 
 def _get_ocr_engine():
-    """Lazily initializes and caches the supported RapidOCR engine."""
+    """Lazily initializes and caches the supported RapidOCR engine (CPU-only, bounded threads)."""
     global _OCR_ENGINE
     if _OCR_ENGINE is None:
         try:
@@ -40,27 +40,123 @@ def _get_ocr_engine():
         except ImportError:
             # Backward compatibility for environments that still have the retiring package.
             from rapidocr_onnxruntime import RapidOCR
-        _OCR_ENGINE = RapidOCR()
+        try:
+            _OCR_ENGINE = RapidOCR(
+                det_use_cuda=False,
+                cls_use_cuda=False,
+                rec_use_cuda=False,
+                intra_op_num_threads=1,
+                inter_op_num_threads=1,
+            )
+        except TypeError:
+            _OCR_ENGINE = RapidOCR()
     return _OCR_ENGINE
 
 
-def _group_ocr_lines(raw_result) -> str:
+def _normalize_extracted_text(text: str) -> str:
+    """Normalize horizontal whitespace while preserving line breaks and paragraph boundaries."""
+    if not text:
+        return ""
+    normalized_lines = []
+    blank_run = 0
+    for raw_line in text.replace("\r\n", "\n").replace("\r", "\n").splitlines():
+        line = " ".join(raw_line.split())
+        if not line:
+            blank_run += 1
+            if blank_run <= 1 and normalized_lines:
+                normalized_lines.append("")
+        else:
+            blank_run = 0
+            normalized_lines.append(line)
+    return "\n".join(normalized_lines).strip()
+
+
+def _evaluate_text_quality(
+    text: str,
+    mean_confidence: Optional[float] = None,
+) -> Tuple[bool, str]:
+    """
+    Validate extracted text quality without discarding short meaningful passages.
+    Checks empty output, corrupted chars, meaningful char/word count, whitespace ratio,
+    repeated-character artifacts, and OCR confidence when available.
+    """
+    if not text or not text.strip():
+        return False, "empty"
+
+    if "\x00" in text:
+        return False, "null_bytes"
+
+    stripped = text.strip()
+    total_len = len(text)
+    whitespace_ratio = sum(1 for c in text if c.isspace()) / float(max(1, total_len))
+    if whitespace_ratio > 0.85:
+        return False, "excessive_whitespace"
+
+    replacement_count = stripped.count("\ufffd")
+    if replacement_count > max(3, int(len(stripped) * 0.05)):
+        return False, "corrupted_chars"
+
+    alnum_chars = [c for c in stripped if c.isalnum()]
+    alnum_count = len(alnum_chars)
+    words = [w for w in stripped.split() if any(ch.isalnum() for ch in w)]
+
+    # Allow concise meaningful lines (e.g., "Page 2: Approved" or "Fee: Rs. 5000")
+    if alnum_count < 8 or (len(words) < 2 and alnum_count < 12):
+        return False, "insufficient_text"
+
+    # Detect pathological repeated-character runs (e.g., "aaaaaaaaaaaa" or "------------")
+    max_run = 1
+    cur_run = 1
+    prev_ch = ""
+    for ch in stripped:
+        if not ch.isspace() and ch == prev_ch:
+            cur_run += 1
+            if cur_run > max_run:
+                max_run = cur_run
+        else:
+            cur_run = 1
+        prev_ch = ch
+    if max_run >= 15 and max_run > int(len(stripped) * 0.4):
+        return False, "repeated_characters"
+    if alnum_count >= 25 and len(set(c.casefold() for c in alnum_chars)) < 4:
+        return False, "low_character_diversity"
+
+    if mean_confidence is not None and mean_confidence < 0.35:
+        return False, f"low_ocr_confidence:{mean_confidence:.2f}"
+
+    return True, "ok"
+
+
+def _group_ocr_lines_with_confidence(raw_result) -> Tuple[str, Optional[float]]:
     """
     Groups OCR bounding boxes by vertical Y-center and sorts left-to-right
     so key-value labels (e.g. 'Annual Income : Rs. 66,000') remain on one line.
+    Also returns mean OCR confidence when scores are present.
     """
     if not raw_result:
-        return ""
+        return "", None
+    scores: List[float] = []
     if hasattr(raw_result, "boxes") and hasattr(raw_result, "txts"):
-        raw_result = list(zip(raw_result.boxes, raw_result.txts))
+        raw_scores = getattr(raw_result, "scores", None)
+        if raw_scores is not None:
+            raw_items = list(zip(raw_result.boxes, raw_result.txts, raw_scores))
+        else:
+            raw_items = list(zip(raw_result.boxes, raw_result.txts))
     elif isinstance(raw_result, tuple) and len(raw_result) == 2 and isinstance(raw_result[0], (list, tuple)):
-        raw_result = raw_result[0]
+        raw_items = raw_result[0]
+    else:
+        raw_items = raw_result
 
     rows = []
-    for item in raw_result:
+    for item in raw_items:
         if len(item) < 2:
             continue
         box, text = item[0], (item[1] or "").strip()
+        if len(item) >= 3 and item[2] is not None:
+            try:
+                scores.append(float(item[2]))
+            except (TypeError, ValueError):
+                pass
         if not text:
             continue
         y_center = sum(p[1] for p in box) / 4.0
@@ -75,7 +171,14 @@ def _group_ocr_lines(raw_result) -> str:
             rows.append({"y": y_center, "items": [(x_left, text)]})
     rows.sort(key=lambda r: r["y"])
     lines = [" ".join(t for _, t in sorted(r["items"], key=lambda x: x[0])) for r in rows]
-    return "\n".join(line for line in lines if line.strip())
+    grouped = "\n".join(line for line in lines if line.strip())
+    mean_conf = (sum(scores) / len(scores)) if scores else None
+    return grouped, mean_conf
+
+
+def _group_ocr_lines(raw_result) -> str:
+    text, _ = _group_ocr_lines_with_confidence(raw_result)
+    return text
 
 
 def _parse_retry_after(header_value: Optional[str]) -> Optional[float]:
@@ -350,31 +453,57 @@ def _ocr_png_bytes_with_meta(
     deferred_delay: Optional[float] = None
     quota_exhausted = False
 
-    # Skip heavy local ONNX RapidOCR on memory-constrained Render instances to avoid 512MB OOM crashes.
-    use_local_ocr = os.getenv("RENDER", "").lower() != "true" and os.getenv("ENABLE_LOCAL_OCR", "true").lower() != "false"
+    # Primary local OCR: RapidOCR (CPU ONNX Runtime, single-instance reused across pages)
+    use_local_ocr = os.getenv("ENABLE_LOCAL_OCR", "true").lower() != "false"
     if use_local_ocr:
+        ocr_start = time.perf_counter()
         try:
             with _OCR_LOCK:
                 engine = _get_ocr_engine()
                 result = engine(png_bytes)
                 if isinstance(result, tuple) and len(result) == 2:
                     result = result[0]
-            text = _group_ocr_lines(result)
-            if len(text.strip()) >= 20:
-                return text.strip(), "rapidocr", 0
+            local_text, mean_conf = _group_ocr_lines_with_confidence(result)
+            local_text = _normalize_extracted_text(local_text)
+            ocr_ms = int((time.perf_counter() - ocr_start) * 1000)
+            is_valid, reason = _evaluate_text_quality(local_text, mean_confidence=mean_conf)
+            if is_valid:
+                logger.info(
+                    "[OCR] selected_provider=rapidocr duration_ms=%s chars=%s confidence=%s",
+                    ocr_ms,
+                    len(local_text),
+                    f"{mean_conf:.2f}" if mean_conf is not None else "n/a",
+                )
+                return local_text, "rapidocr", 0
+            logger.info(
+                "[OCR] provider=rapidocr rejected reason=%s duration_ms=%s confidence=%s; trying fallback",
+                reason,
+                ocr_ms,
+                f"{mean_conf:.2f}" if mean_conf is not None else "n/a",
+            )
+            provider_errors.append(f"rapidocr:{reason}")
         except ImportError:
-            pass
+            logger.info("[OCR] provider=rapidocr unavailable; trying Vision OCR fallback")
         except Exception as e:
-            logger.warning("[OCR] provider=rapidocr failed error=%s", type(e).__name__)
+            ocr_ms = int((time.perf_counter() - ocr_start) * 1000)
+            logger.warning("[OCR] provider=rapidocr failed duration_ms=%s error=%s", ocr_ms, type(e).__name__)
             provider_errors.append(f"rapidocr:{type(e).__name__}")
     else:
-        logger.info("[OCR] Skipping local RapidOCR in cloud/low-memory runtime; using Vision OCR")
+        logger.info("[OCR] Local RapidOCR disabled via ENABLE_LOCAL_OCR=false; using Vision OCR")
 
-    # Groq Vision OCR with bounded backoff and long-cooldown deferral
+    # Secondary fallback: Groq Vision OCR with bounded backoff and long-cooldown deferral
+    groq_start = time.perf_counter()
     groq_text, groq_retries, groq_err = _ocr_with_groq(png_bytes, cancel_event=cancel_event)
     total_retries += groq_retries
-    if len(groq_text) >= 20:
-        logger.info("[OCR] selected_provider=groq_vision retries=%s", total_retries)
+    groq_text = _normalize_extracted_text(groq_text)
+    groq_valid, _ = _evaluate_text_quality(groq_text)
+    if groq_valid:
+        logger.info(
+            "[OCR] selected_provider=groq_vision duration_ms=%s retries=%s chars=%s",
+            int((time.perf_counter() - groq_start) * 1000),
+            total_retries,
+            len(groq_text),
+        )
         return groq_text, "groq_vision", total_retries
     if groq_err == "cancelled":
         raise InterruptedError("Ingestion worker cancelled during OCR.")
@@ -527,7 +656,7 @@ class DocumentParser:
                 raise ValueError("PDF file contains zero pages.")
 
             max_dim = max(512, int(settings.OCR_MAX_IMAGE_DIMENSION))
-            base_dpi = 150 if os.getenv("RENDER", "").lower() == "true" else 220
+            base_dpi = max(120, int(getattr(settings, "OCR_RENDER_DPI", 200)))
 
             for page_idx in range(total_pages):
                 if cancel_event and cancel_event.is_set():
@@ -537,13 +666,18 @@ class DocumentParser:
                     continue
 
                 page = doc[page_idx]
-                text = page.get_text("text").strip()
+                native_text = _normalize_extracted_text(page.get_text("text"))
+                text = native_text
                 used_ocr = False
                 ocr_provider = "none"
                 ocr_retries = 0
 
-                # Trigger OCR only when native PDF selectable text is absent/minimal and visual content exists
-                if len(text) < 30 and (len(page.get_images()) > 0 or len(page.get_drawings()) > 0):
+                native_ok, native_reason = _evaluate_text_quality(native_text)
+                has_visual_content = len(page.get_images()) > 0 or len(page.get_drawings()) > 0
+
+                if native_ok:
+                    ocr_provider = "native_pdf"
+                elif has_visual_content:
                     if on_ocr_start and not ocr_notified:
                         on_ocr_start()
                         ocr_notified = True
@@ -558,14 +692,28 @@ class DocumentParser:
                     pix = page.get_pixmap(matrix=pymupdf.Matrix(target_scale, target_scale))
                     png_bytes = pix.tobytes("png")
                     del pix
-                    ocr_text, ocr_provider, ocr_retries = _ocr_png_bytes_with_meta(
-                        png_bytes,
-                        cancel_event=cancel_event,
-                    )
-                    del png_bytes
-                    if ocr_text:
-                        text = f"{text}\n{ocr_text}".strip() if text else ocr_text
-                        used_ocr = True
+                    try:
+                        ocr_text, ocr_provider, ocr_retries = _ocr_png_bytes_with_meta(
+                            png_bytes,
+                            cancel_event=cancel_event,
+                        )
+                        if ocr_text:
+                            text = f"{native_text}\n{ocr_text}".strip() if native_text else ocr_text
+                            used_ocr = True
+                    except OCRProviderError:
+                        # Preserve any meaningful native text rather than losing it if OCR fails
+                        if sum(1 for c in native_text if c.isalnum()) >= 5:
+                            logger.warning(
+                                "[INGESTION] OCR failed on page=%s (%s) but partial native text (%s chars) preserved",
+                                page_number,
+                                native_reason,
+                                len(native_text),
+                            )
+                            ocr_provider = "native_pdf_partial"
+                        else:
+                            raise
+                    finally:
+                        del png_bytes
                 else:
                     ocr_provider = "native_pdf"
 

@@ -988,3 +988,214 @@ def test_postgres_init_db_never_executes_alter_table(monkeypatch):
     db_session_mod.init_db()
     assert executed_sql == ["SELECT 1"]
     assert not any("ALTER TABLE" in s.upper() for s in executed_sql)
+
+
+def test_scanned_pdf_uses_rapidocr_locally_without_groq(db_session, tmp_path, monkeypatch):
+    import pymupdf
+    from app.database.models import Document, DocumentChunk
+    from app.ingestion import parser
+
+    pdf_path = tmp_path / "scanned_local.pdf"
+    src = pymupdf.open()
+    p = src.new_page(width=400, height=200)
+    p.insert_text((20, 50), "Section 2.1 Library Hours\nLibrary is open from 8 AM to 8 PM.")
+    img_bytes = p.get_pixmap(dpi=150).tobytes("png")
+    src.close()
+
+    scan = pymupdf.open()
+    sp = scan.new_page(width=400, height=200)
+    sp.insert_image(sp.rect, stream=img_bytes)
+    scan.save(str(pdf_path))
+    scan.close()
+
+    class FakeRapidOCREngine:
+        def __call__(self, _png):
+            return (
+                [
+                    [[[10, 10], [200, 10], [200, 30], [10, 30]], "Section 2.1 Library Hours", 0.96],
+                    [[[10, 40], [350, 40], [350, 60], [10, 60]], "Library is open from 8 AM to 8 PM.", 0.95],
+                ],
+                [0.1, 0.1],
+            )
+
+    groq_called = {"count": 0}
+    monkeypatch.setenv("ENABLE_LOCAL_OCR", "true")
+    monkeypatch.setattr(parser, "_get_ocr_engine", lambda: FakeRapidOCREngine())
+    monkeypatch.setattr(parser, "_ocr_with_groq", lambda *_a, **_kw: (groq_called.__setitem__("count", groq_called["count"] + 1) or ("", 0, "should_not_run")))
+
+    db_doc = Document(
+        id="doc-rapidocr-local",
+        title="Scanned Local",
+        filename="scanned_local.pdf",
+        file_type="pdf",
+        storage_path=str(pdf_path),
+        document_category="general",
+        academic_year="2025-2026",
+        version="1.0",
+        status="active",
+        processing_status="uploaded",
+        checksum="chk-rapidocr-local",
+    )
+    db_session.add(db_doc)
+    db_session.commit()
+
+    res = IngestionService.process_document(db_session, "doc-rapidocr-local")
+    assert res.processing_status == "indexed"
+    assert groq_called["count"] == 0
+    chunks = db_session.query(DocumentChunk).filter(DocumentChunk.document_id == "doc-rapidocr-local").all()
+    assert len(chunks) >= 1
+    assert "Library is open from 8 AM to 8 PM" in chunks[0].content
+
+
+def test_mixed_pdf_routes_only_scanned_pages_to_rapidocr(tmp_path, monkeypatch):
+    import pymupdf
+    from app.ingestion import parser
+    from app.ingestion.parser import DocumentParser
+
+    pdf_path = tmp_path / "mixed.pdf"
+    doc = pymupdf.open()
+    # Page 1: native digital text
+    doc.new_page().insert_text((40, 60), "Section 1.1 Digital Page\nStudents must carry their ID card on campus.")
+    # Page 2: scanned image page
+    tmp_src = pymupdf.open()
+    tmp_src.new_page(width=400, height=200).insert_text((20, 60), "Scanned Page 2 Rule")
+    img_bytes = tmp_src[0].get_pixmap(dpi=120).tobytes("png")
+    tmp_src.close()
+    p2 = doc.new_page(width=400, height=200)
+    p2.insert_image(p2.rect, stream=img_bytes)
+    # Page 3: native digital text
+    doc.new_page().insert_text((40, 60), "Section 3.1 Digital End\nHostel curfew is 10:00 PM.")
+    doc.save(str(pdf_path))
+    doc.close()
+
+    ocr_calls = {"count": 0}
+
+    class FakeEngine:
+        def __call__(self, _png):
+            ocr_calls["count"] += 1
+            return ([[[[10, 10], [200, 10], [200, 30], [10, 30]], "Scanned Page 2 Rule applies to all students.", 0.94]], [0.1])
+
+    monkeypatch.setenv("ENABLE_LOCAL_OCR", "true")
+    monkeypatch.setattr(parser, "_get_ocr_engine", lambda: FakeEngine())
+
+    pages = DocumentParser.parse(str(pdf_path), "pdf")
+    assert [p.page_number for p in pages] == [1, 2, 3]
+    assert pages[0].ocr_provider == "native_pdf"
+    assert pages[1].ocr_provider == "rapidocr"
+    assert pages[2].ocr_provider == "native_pdf"
+    assert ocr_calls["count"] == 1
+
+
+def test_rapidocr_failure_falls_back_to_groq_and_quota_exhausted_preserves_prior_pages(db_session, tmp_path, monkeypatch):
+    import pymupdf
+    import httpx
+    from app.core.config import settings
+    from app.database.models import Document, DocumentChunk
+    from app.ingestion import parser
+    from app.ingestion.parser import OCRProviderError
+    from app.services.groq_rate_limiter import groq_rate_limiter
+
+    groq_rate_limiter.reset()
+    groq_rate_limiter.configure(max_concurrent=1, min_interval_seconds=0.0)
+
+    # Case A: RapidOCR fails -> Groq succeeds
+    pdf_a = tmp_path / "fallback_a.pdf"
+    src = pymupdf.open()
+    src.new_page(width=400, height=200).insert_text((20, 50), "Scanned A")
+    img_bytes = src[0].get_pixmap(dpi=100).tobytes("png")
+    src.close()
+    scan = pymupdf.open()
+    scan.new_page(width=400, height=200).insert_image(scan.new_page(width=400, height=200).rect if False else pymupdf.Rect(0, 0, 400, 200), stream=img_bytes)
+    scan.save(str(pdf_a))
+    scan.close()
+
+    class BrokenEngine:
+        def __call__(self, _png):
+            raise RuntimeError("ONNX failure")
+
+    class OkGroqClient:
+        def __init__(self, **kwargs):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def post(self, *args, **kwargs):
+            return type("Resp", (), {
+                "status_code": 200,
+                "headers": {},
+                "json": lambda self: {"choices": [{"message": {"content": "Groq fallback extracted attendance policy."}}]},
+            })()
+
+    monkeypatch.setenv("ENABLE_LOCAL_OCR", "true")
+    monkeypatch.setattr(parser, "_get_ocr_engine", lambda: BrokenEngine())
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "test-groq-key")
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(httpx, "Client", OkGroqClient)
+
+    try:
+        text, prov, _ = parser._ocr_png_bytes_with_meta(img_bytes)
+        assert prov == "groq_vision"
+        assert "Groq fallback extracted" in text
+
+        # Case B: Mixed PDF where page 1 is native, page 2 hits Groq quota exhausted -> page 1 chunk remains persisted
+        pdf_b = tmp_path / "mixed_quota.pdf"
+        doc_b = pymupdf.open()
+        doc_b.new_page().insert_text((40, 60), "Section 1.1 Native Policy\nNative page 1 must be preserved.")
+        p2 = doc_b.new_page(width=400, height=200)
+        p2.insert_image(p2.rect, stream=img_bytes)
+        doc_b.save(str(pdf_b))
+        doc_b.close()
+
+        class QuotaClient:
+            def __init__(self, **kwargs):
+                pass
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def post(self, *args, **kwargs):
+                return type("Resp", (), {"status_code": 429, "headers": {}, "text": "insufficient_quota: daily limit"})()
+
+        monkeypatch.setattr(httpx, "Client", QuotaClient)
+        db_doc = Document(
+            id="doc-mixed-quota",
+            title="Mixed Quota",
+            filename="mixed_quota.pdf",
+            file_type="pdf",
+            storage_path=str(pdf_b),
+            document_category="general",
+            academic_year="2025-2026",
+            version="1.0",
+            status="active",
+            processing_status="uploaded",
+            checksum="chk-mixed-quota",
+        )
+        db_session.add(db_doc)
+        db_session.commit()
+
+        with pytest.raises(OCRProviderError) as exc_info:
+            IngestionService.process_document(db_session, "doc-mixed-quota")
+        assert exc_info.value.retryable is False
+        db_session.refresh(db_doc)
+        assert db_doc.processing_status == "failed"
+        assert db_doc.last_processed_page == 1
+        preserved = db_session.query(DocumentChunk).filter(DocumentChunk.document_id == "doc-mixed-quota").all()
+        assert len(preserved) == 1
+        assert preserved[0].page_number == 1
+        assert "Native page 1 must be preserved" in preserved[0].content
+    finally:
+        groq_rate_limiter.configure(None, None)
+        groq_rate_limiter.reset()
+
+
+def test_quality_validation_checks():
+    from app.ingestion.parser import _evaluate_text_quality
+
+    assert _evaluate_text_quality("")[0] is False
+    assert _evaluate_text_quality("   \n\t  ")[0] is False
+    assert _evaluate_text_quality("aaaaaaaaaaaaaaa")[0] is False
+    assert _evaluate_text_quality("Low confidence text here", mean_confidence=0.20)[0] is False
+    # Short meaningful text should NOT be discarded by an arbitrary 30-char threshold
+    assert _evaluate_text_quality("Page 2: Approved")[0] is True
+    assert _evaluate_text_quality("Fee: Rs. 5000", mean_confidence=0.92)[0] is True
