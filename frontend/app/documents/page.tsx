@@ -21,7 +21,9 @@ import { api } from '@/lib/api';
 import { CollegeDocument, BulkUploadStage, DocumentStatusItem } from '@/types';
 
 const MAX_BATCH_FILES = 50;
-const UPLOAD_SUB_BATCH_SIZE = 5;
+const UPLOAD_SUB_BATCH_SIZE = 1;
+const SEQUENTIAL_POLL_INTERVAL_MS = 2000;
+const SEQUENTIAL_MAX_WAIT_MS = 210000;
 const BATCH_STORAGE_KEY = 'campusmind_active_batch';
 const SUPPORTED_EXTENSIONS = new Set(['pdf', 'docx', 'doc', 'xlsx', 'xls', 'csv', 'txt']);
 
@@ -306,13 +308,44 @@ export default function DocumentsPage() {
     }
   };
 
-  const uploadSubBatch = async (itemsToUpload: QueuedUploadItem[]) => {
+  const waitForDocumentCompletion = async (documentId: string, localId: string) => {
+    const deadline = Date.now() + SEQUENTIAL_MAX_WAIT_MS;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, SEQUENTIAL_POLL_INTERVAL_MS));
+      try {
+        const statuses: DocumentStatusItem[] = await api.getBulkDocumentStatus([documentId]);
+        const st = statuses[0];
+        if (!st) continue;
+        setQueue((prev) =>
+          prev.map((item) =>
+            item.localId === localId
+              ? {
+                  ...item,
+                  stage: st.stage,
+                  detailStage: st.detail_stage || st.stage,
+                  pageCount: st.page_count,
+                  chunkCount: st.chunk_count,
+                  error: st.error_message || undefined,
+                }
+              : item
+          )
+        );
+        if (st.stage === 'completed' || st.stage === 'failed') {
+          return;
+        }
+      } catch (e) {
+        // Transient polling failure; continue until deadline
+      }
+    }
+  };
+
+  const uploadSubBatch = async (itemsToUpload: QueuedUploadItem[]): Promise<Array<{ localId: string; documentId: string }>> => {
     if (!canUpload) {
       setBatchError('Upload requires Faculty, Dept Admin, or Super Admin role. Switch your role in the Menu.');
-      return;
+      return [];
     }
     const uploadable = itemsToUpload.filter((i) => i.file);
-    if (uploadable.length === 0) return;
+    if (uploadable.length === 0) return [];
 
     const targetIds = new Set(uploadable.map((i) => i.localId));
     setQueue((prev) =>
@@ -340,6 +373,7 @@ export default function DocumentsPage() {
 
     try {
       const response = await api.bulkUploadDocuments(formData);
+      const queuedDocs: Array<{ localId: string; documentId: string }> = [];
       setQueue((prev) =>
         prev.map((item) => {
           const idx = uploadable.findIndex((t) => t.localId === item.localId);
@@ -366,6 +400,13 @@ export default function DocumentsPage() {
           };
         })
       );
+      uploadable.forEach((item, idx) => {
+        const resItem = response.items[idx];
+        if (resItem?.status === 'queued' && resItem.document_id) {
+          queuedDocs.push({ localId: item.localId, documentId: resItem.document_id });
+        }
+      });
+      return queuedDocs;
     } catch (err: any) {
       setQueue((prev) =>
         prev.map((item) =>
@@ -374,6 +415,7 @@ export default function DocumentsPage() {
             : item
         )
       );
+      return [];
     }
   };
 
@@ -386,9 +428,12 @@ export default function DocumentsPage() {
     try {
       for (let i = 0; i < pendingItems.length; i += UPLOAD_SUB_BATCH_SIZE) {
         const chunk = pendingItems.slice(i, i + UPLOAD_SUB_BATCH_SIZE);
-        await uploadSubBatch(chunk);
+        const queued = await uploadSubBatch(chunk);
+        for (const doc of queued) {
+          await waitForDocumentCompletion(doc.documentId, doc.localId);
+        }
+        await loadDocuments();
       }
-      loadDocuments();
     } finally {
       setIsBatchUploading(false);
     }
