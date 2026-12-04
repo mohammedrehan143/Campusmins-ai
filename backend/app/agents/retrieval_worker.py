@@ -35,7 +35,19 @@ class RetrievalWorkerAgent:
         "portal": {"erp", "login", "website"},
         "deadline": {"due", "date", "period", "application"},
         "attendance": {"presence", "attend"},
+        "att": {"attendance", "presence"},
+        "attendence": {"attendance", "presence"},
         "milestones": {"milestone", "timeline", "semester", "date"},
+        "cie": {"internal", "assessment", "test", "marks"},
+        "see": {"semester", "end", "examination", "exam"},
+        "supple": {"supplementary", "backlog", "arrear", "reappear"},
+        "supply": {"supplementary", "backlog", "arrear", "reappear"},
+        "arrear": {"backlog", "supplementary"},
+        "hod": {"head", "department", "faculty"},
+        "coe": {"controller", "examination"},
+        "timetable": {"schedule", "calendar", "dates", "exam"},
+        "scholarship": {"scholarships", "financial", "aid", "merit"},
+        "transport": {"bus", "shuttle", "commute"},
     }
 
     @classmethod
@@ -129,6 +141,23 @@ class RetrievalWorkerAgent:
             key=lambda evidence: (-evidence["query_hits"], -evidence["score"], evidence["chunk_id"]),
         )
         document_ids = sorted({evidence["document_id"] for evidence in evidence_list})
+        if document_ids:
+            from app.database.models import Document, DocumentChunk
+            docs_meta = {
+                str(d.id): d
+                for d in self.db.query(Document).filter(Document.id.in_(document_ids)).all()
+            }
+            chunk_ids = [evidence["chunk_id"] for evidence in evidence_list if evidence.get("chunk_id")]
+            chunk_urls = {}
+            if chunk_ids:
+                for c in self.db.query(DocumentChunk.id, DocumentChunk.metadata_json).filter(DocumentChunk.id.in_(chunk_ids)).all():
+                    if isinstance(c.metadata_json, dict) and c.metadata_json.get("source_url"):
+                        chunk_urls[str(c.id)] = c.metadata_json.get("source_url")
+            for evidence in evidence_list:
+                doc_obj = docs_meta.get(str(evidence["document_id"]))
+                evidence["filename"] = doc_obj.filename if doc_obj else None
+                evidence["document_status"] = doc_obj.status if doc_obj else "active"
+                evidence["source_url"] = chunk_urls.get(str(evidence.get("chunk_id")))
         logger.info(
             "[RETRIEVAL] final_chunks=%s candidate_chunks=%s removed_irrelevant_chunk_ids=%s document_ids=%s chunk_ids=%s",
             len(evidence_list),

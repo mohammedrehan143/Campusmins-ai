@@ -30,6 +30,28 @@ from app.services.storage import StorageService
 router = APIRouter()
 
 ALLOWED_EXTENSIONS = {"pdf", "docx", "doc", "xlsx", "xls", "csv", "txt", "md"}
+
+BMSIT_KNOWLEDGE_CATEGORIES = [
+    {"id": "college_profile", "label": "College Profile"},
+    {"id": "history_vision_mission", "label": "History, Vision & Mission"},
+    {"id": "admissions", "label": "Admissions"},
+    {"id": "academic_programmes", "label": "Academic Programmes"},
+    {"id": "departments", "label": "Departments"},
+    {"id": "faculty", "label": "Faculty"},
+    {"id": "academic_regulations", "label": "Autonomous Regulations"},
+    {"id": "attendance_policies", "label": "Attendance Policies"},
+    {"id": "examination", "label": "Examinations"},
+    {"id": "academic_calendar", "label": "Timetables & Academic Calendars"},
+    {"id": "placements", "label": "Placements"},
+    {"id": "scholarships", "label": "Scholarships"},
+    {"id": "library", "label": "Library"},
+    {"id": "hostel", "label": "Hostel"},
+    {"id": "transport", "label": "Transport"},
+    {"id": "clubs_activities", "label": "Clubs & Student Activities"},
+    {"id": "circulars", "label": "College Notices & Circulars"},
+    {"id": "contact_info", "label": "Contact Information"},
+    {"id": "general", "label": "General Handbook"},
+]
 MAX_BULK_FILES = 50
 MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB matching Supabase bucket limit
 
@@ -431,6 +453,132 @@ def list_documents(
         query = query.filter(Document.status == status_filter)
 
     return query.order_by(Document.created_at.desc()).all()
+
+
+@router.get("/categories")
+def get_knowledge_categories(db: Session = Depends(get_db)):
+    """Returns the BMSIT&M institutional knowledge taxonomy with live document counts."""
+    docs = db.query(Document.document_category, Document.processing_status).all()
+    counts: Dict[str, int] = {}
+    indexed_counts: Dict[str, int] = {}
+    for cat, proc_status in docs:
+        key = cat or "general"
+        counts[key] = counts.get(key, 0) + 1
+        if proc_status == "indexed":
+            indexed_counts[key] = indexed_counts.get(key, 0) + 1
+    return [
+        {
+            "id": item["id"],
+            "label": item["label"],
+            "document_count": counts.get(item["id"], 0),
+            "indexed_count": indexed_counts.get(item["id"], 0),
+        }
+        for item in BMSIT_KNOWLEDGE_CATEGORIES
+    ]
+
+
+@router.post("/ingest-url", response_model=DocumentResponse, status_code=status.HTTP_202_ACCEPTED)
+def ingest_official_url(
+    url: str = Form(...),
+    title: str = Form(...),
+    document_category: str = Form("college_profile"),
+    academic_year: str = Form("2025-2026"),
+    version: str = Form("1.0"),
+    admission_batch: Optional[str] = Form(None),
+    scheme: Optional[str] = Form(None),
+    current_user: Profile = Depends(require_faculty),
+    db: Session = Depends(get_db),
+):
+    """Safely fetches an official BMSIT&M URL (https://bmsit.ac.in/...) and queues it for ingestion."""
+    from urllib.parse import urlparse
+    import httpx
+
+    parsed = urlparse(url.strip())
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid URL.")
+    hostname = parsed.hostname or ""
+    if not (hostname == "bmsit.ac.in" or hostname.endswith(".bmsit.ac.in")):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only official bmsit.ac.in URLs are permitted for URL ingestion.",
+        )
+
+    try:
+        with httpx.Client(timeout=20.0, follow_redirects=True) as client:
+            resp = client.get(url.strip(), headers={"User-Agent": "CampusMindAI/1.0"})
+            resp.raise_for_status()
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Failed to fetch official URL: {exc}",
+        )
+
+    content_type = (resp.headers.get("content-type") or "").lower()
+    os.makedirs(settings.STORAGE_DIR, exist_ok=True)
+    doc_id = str(uuid.uuid4())
+    if "pdf" in content_type or parsed.path.lower().endswith(".pdf"):
+        ext = "pdf"
+        raw_name = os.path.basename(parsed.path) or f"bmsit_{doc_id[:8]}.pdf"
+        payload_bytes = resp.content
+    else:
+        ext = "txt"
+        raw_name = f"bmsit_{doc_id[:8]}.txt"
+        # Strip HTML tags cleanly to extract readable institutional text
+        import re as _re
+        html = resp.text
+        html = _re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", html, flags=_re.DOTALL | _re.IGNORECASE)
+        text = _re.sub(r"<[^>]+>", "\n", html)
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        header_lines = [
+            f"Source URL: {url.strip()}",
+            f"Title: {title}",
+            f"Category: {document_category}",
+            f"Academic Year: {academic_year}",
+        ]
+        if admission_batch:
+            header_lines.append(f"Admission Batch: {admission_batch}")
+        if scheme:
+            header_lines.append(f"Scheme: {scheme}")
+        payload_bytes = ("\n".join(header_lines) + "\n\n" + "\n".join(lines)).encode("utf-8")
+
+    stored_filename = f"{doc_id}_{raw_name}"
+    file_path = os.path.join(settings.STORAGE_DIR, stored_filename)
+    with open(file_path, "wb") as f:
+        f.write(payload_bytes)
+
+    file_size = os.path.getsize(file_path)
+    checksum = calculate_file_checksum(file_path)
+    existing_doc = db.query(Document).filter(Document.checksum == checksum).first()
+    if existing_doc and existing_doc.processing_status == "indexed" and (existing_doc.chunk_count or 0) > 0:
+        os.remove(file_path)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Duplicate document detected: '{existing_doc.title}' already ingested.",
+        )
+
+    storage_destination = StorageService.upload_file(file_path, stored_filename)
+    doc = Document(
+        id=doc_id,
+        title=title,
+        filename=raw_name,
+        file_type=ext,
+        storage_path=storage_destination,
+        department_id=current_user.department_id,
+        uploaded_by=current_user.id,
+        document_category=document_category,
+        academic_year=academic_year,
+        version=version,
+        status="active",
+        processing_status="uploaded",
+        checksum=checksum,
+        file_size_bytes=file_size,
+    )
+    db.add(doc)
+    db.commit()
+    db.refresh(doc)
+    _enqueue_or_test_process(db, str(doc.id))
+    db.refresh(doc)
+    return doc
 
 
 @router.get("/{document_id}", response_model=DocumentResponse)

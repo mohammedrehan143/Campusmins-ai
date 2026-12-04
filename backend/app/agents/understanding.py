@@ -7,25 +7,35 @@ class QueryUnderstandingAgent:
 
     ACADEMIC_CATEGORIES = {
         "attendance": "academic_regulations",
+        "att": "academic_regulations",
+        "attendence": "academic_regulations",
         "placement": "placements",
         "placements": "placements",
+        "internship": "placements",
         "backlog": "examination",
         "backlogs": "examination",
+        "supple": "examination",
+        "supply": "examination",
+        "arrear": "examination",
         "exam": "examination",
         "examination": "examination",
+        "cie": "examination",
+        "see": "examination",
         "grading": "examination",
         "cgpa": "academic_regulations",
+        "sgpa": "academic_regulations",
         "credits": "academic_regulations",
         "fee": "administrative",
         "fees": "administrative",
         "scholarship": "scholarships",
+        "scholarships": "scholarships",
         "hostel": "campus_life",
+        "transport": "campus_life",
+        "bus": "campus_life",
+        "club": "campus_life",
+        "clubs": "campus_life",
         "circular": "circulars",
-        "notice": "circulars"
-    }
-
-    ACADEMIC_CATEGORIES.update({
-        "hostel": "campus_life",
+        "notice": "circulars",
         "library": "student_services",
         "portal": "student_services",
         "bonafide": "student_services",
@@ -33,7 +43,16 @@ class QueryUnderstandingAgent:
         "emergency": "student_services",
         "milestone": "academic_calendar",
         "semester": "academic_calendar",
-    })
+        "timetable": "academic_calendar",
+        "calendar": "academic_calendar",
+        "department": "departments",
+        "faculty": "departments",
+        "hod": "departments",
+        "admission": "admissions",
+        "admissions": "admissions",
+    }
+
+    FOLLOWUP_PRONOUNS = re.compile(r"\b(?:it|that|this|they|them|those|these|its|their|same|more\s+about)\b", re.IGNORECASE)
 
     INSTITUTIONAL_HINTS = {
         "policy", "policies", "rule", "rules", "regulation", "regulations",
@@ -113,6 +132,7 @@ class QueryUnderstandingAgent:
     def execute(cls, state: AgentState) -> Dict[str, Any]:
         query = state["query"].strip()
         query_lower = query.lower()
+        history = state.get("conversation_history") or []
         
         entities: List[str] = []
         matched_categories: List[str] = []
@@ -122,6 +142,20 @@ class QueryUnderstandingAgent:
                 entities.append(term)
                 if cat not in matched_categories:
                     matched_categories.append(cat)
+
+        # Resolve follow-up context from recent conversation turns if query uses pronouns or is very brief
+        resolved_query = query
+        if history and (cls.FOLLOWUP_PRONOUNS.search(query_lower) or len(query.split()) <= 5) and not entities:
+            recent_user_msgs = [m.get("content", "") for m in history if m.get("role") == "user" and m.get("content")]
+            if recent_user_msgs:
+                last_topic = recent_user_msgs[-1].strip()
+                if last_topic and last_topic.lower() != query_lower:
+                    resolved_query = f"{query} (context: {last_topic[:180]})"
+                    for term, cat in cls.ACADEMIC_CATEGORIES.items():
+                        if re.search(rf"\b{re.escape(term)}\b", last_topic.lower()) and term not in entities:
+                            entities.append(term)
+                            if cat not in matched_categories:
+                                matched_categories.append(cat)
 
         # Detect numbers, percentages, CGPA
         percentages = re.findall(r"(?<!\w)\d+(?:\.\d+)?\s*%", query)
@@ -151,6 +185,7 @@ class QueryUnderstandingAgent:
         step = f"Analyzed query intent: '{intent}' (multi-hop: {is_multi_hop}, entities: {entities})"
 
         return {
+            "query": resolved_query,
             "intent": intent,
             "entities": entities,
             "is_multi_hop": is_multi_hop,

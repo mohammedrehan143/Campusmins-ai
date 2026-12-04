@@ -1,4 +1,4 @@
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 from sqlalchemy.orm import Session
 from langgraph.graph import StateGraph, START, END
 from app.agents.state import AgentState
@@ -117,10 +117,12 @@ class CampusMindAgentWorkflow:
         query: str,
         department_id: Optional[str] = None,
         document_category: Optional[str] = None,
-        academic_year: Optional[str] = None
+        academic_year: Optional[str] = None,
+        conversation_history: Optional[List[Dict[str, str]]] = None,
     ) -> AgentState:
         initial_state: AgentState = {
             "query": query,
+            "conversation_history": conversation_history or [],
             "department_id": department_id,
             "document_category": document_category,
             "academic_year": academic_year,

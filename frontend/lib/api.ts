@@ -115,6 +115,24 @@ export const api = {
     return res.json();
   },
 
+  async getKnowledgeCategories() {
+    const res = await fetch(`${API_BASE_URL}/documents/categories`, { headers: { ...getAuthHeader() } });
+    if (!res.ok) return [];
+    return res.json();
+  },
+
+  async ingestOfficialUrl(formData: FormData) {
+    const res = await fetch(`${API_BASE_URL}/documents/ingest-url`, {
+      method: "POST",
+      headers: { ...getAuthHeader() },
+      body: formData,
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorResponse(res, "Failed to ingest official URL"));
+    }
+    return res.json();
+  },
+
   async uploadDocument(formData: FormData) {
     const res = await fetch(`${API_BASE_URL}/documents/upload`, {
       method: "POST",
@@ -243,14 +261,14 @@ export const api = {
     return res.json();
   },
 
-  async comparePolicies(docAId: string, docBId: string) {
+  async comparePolicies(docAId: string, docBId: string, topicFocus?: string) {
     const res = await fetch(`${API_BASE_URL}/policies/compare`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         ...getAuthHeader(),
       },
-      body: JSON.stringify({ document_id_a: docAId, document_id_b: docBId }),
+      body: JSON.stringify({ document_id_a: docAId, document_id_b: docBId, topic_focus: topicFocus || null }),
     });
     if (!res.ok) {
       throw new Error(await parseErrorResponse(res, "Comparison failed"));
@@ -290,8 +308,23 @@ export const api = {
     return res.json();
   },
 
-  async triggerEvaluationRun(datasetName = "college_benchmark_100.json", sampleSize?: number) {
+  async triggerEvaluationRun(datasetName = "college_benchmark_100.json", sampleSize?: number, pipelineType = "hybrid_agentic") {
     const res = await fetch(`${API_BASE_URL}/evaluation/run`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeader(),
+      },
+      body: JSON.stringify({ dataset_name: datasetName, sample_size: sampleSize, pipeline_type: pipelineType }),
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorResponse(res, "Failed to run evaluation"));
+    }
+    return res.json();
+  },
+
+  async compareEvaluationPipelines(datasetName = "college_benchmark_100.json", sampleSize = 5) {
+    const res = await fetch(`${API_BASE_URL}/evaluation/compare-pipelines`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -299,6 +332,9 @@ export const api = {
       },
       body: JSON.stringify({ dataset_name: datasetName, sample_size: sampleSize }),
     });
+    if (!res.ok) {
+      throw new Error(await parseErrorResponse(res, "Failed to compare evaluation pipelines"));
+    }
     return res.json();
   },
 };

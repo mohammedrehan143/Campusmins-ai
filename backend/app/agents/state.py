@@ -12,9 +12,12 @@ class RetrievedEvidence(TypedDict):
     page_number: int
     section_title: str
     document_title: str
+    filename: Optional[str]
     document_version: str
     document_category: str
     academic_year: str
+    document_status: Optional[str]
+    source_url: Optional[str]
     score: float
     query_hits: int
     vector_rank: int
@@ -26,16 +29,19 @@ class RetrievedEvidence(TypedDict):
 class AgentCitation(TypedDict):
     document_id: str
     document_title: str
+    filename: Optional[str]
     page_number: int
     section_title: Optional[str]
     relevance_score: float
     snippet: str
     academic_year: Optional[str]
     version: Optional[str]
+    source_url: Optional[str]
     evidence_ref: Optional[str]
 
 class AgentState(TypedDict):
     query: str
+    conversation_history: List[Dict[str, str]]
     department_id: Optional[str]
     document_category: Optional[str]
     academic_year: Optional[str]

@@ -6,12 +6,14 @@ from pydantic import BaseModel, ConfigDict, field_validator
 class CitationItem(BaseModel):
     document_id: str
     document_title: str
+    filename: Optional[str] = None
     page_number: int
     section_title: Optional[str] = None
     relevance_score: float
     snippet: str
     academic_year: Optional[str] = None
     version: Optional[str] = None
+    source_url: Optional[str] = None
 
     @field_validator("*", mode="before")
     @classmethod

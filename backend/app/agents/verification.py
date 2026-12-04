@@ -273,12 +273,14 @@ class VerificationAgent:
             citations.append({
                 "document_id": evidence["document_id"],
                 "document_title": evidence["document_title"],
+                "filename": evidence.get("filename"),
                 "page_number": evidence["page_number"],
                 "section_title": evidence["section_title"],
                 "relevance_score": round(float(evidence.get("score") or 0.0), 4),
                 "snippet": evidence["content"].strip().replace("\n", " ")[:500],
                 "academic_year": evidence.get("academic_year"),
                 "version": evidence.get("document_version"),
+                "source_url": evidence.get("source_url"),
                 "evidence_ref": evidence_ref,
             })
         return citations

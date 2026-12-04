@@ -53,15 +53,11 @@ function ChatContent() {
           const parsed = JSON.parse(saved);
           if (parsed?.role) {
             setUserRole(parsed.role);
-            if (parsed.role !== 'department_admin' && parsed.role !== 'super_admin') {
-              setSelectedCitation(null);
-            }
             return;
           }
         }
       } catch (e) {}
       setUserRole('student');
-      setSelectedCitation(null);
     };
 
     syncUserRole();
@@ -253,13 +249,13 @@ function ChatContent() {
   };
 
   return (
-    <div className="flex-1 flex overflow-hidden h-[calc(100vh-4rem)] bg-white">
+    <div className="flex-1 flex overflow-hidden h-[calc(100vh-4rem)] bg-[#0B1120] text-slate-100">
       {/* Conversations Sidebar */}
-      <aside className="w-72 border-r border-slate-200 bg-slate-50 flex flex-col shrink-0">
-        <div className="p-3 border-b border-slate-200">
+      <aside className="hidden md:flex w-72 border-r border-slate-800 bg-[#0F172A] flex-col shrink-0">
+        <div className="p-3 border-b border-slate-800">
           <button
             onClick={startNewChat}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-indigo-600 text-white font-medium text-xs hover:bg-indigo-700 transition shadow-sm"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-sky-600 text-white font-semibold text-xs hover:bg-sky-500 transition shadow-sm"
           >
             <Plus className="h-4 w-4" />
             New Conversation
@@ -267,11 +263,11 @@ function ChatContent() {
         </div>
 
         <div className="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1">
-          <div className="px-2 py-1 text-[11px] font-semibold uppercase text-slate-400 tracking-wider">
+          <div className="px-2 py-1 text-[11px] font-semibold uppercase text-slate-500 tracking-wider">
             Recent Conversations
           </div>
           {conversations.length === 0 ? (
-            <div className="p-4 text-xs text-slate-400 text-center">No previous conversations</div>
+            <div className="p-4 text-xs text-slate-500 text-center">No previous conversations</div>
           ) : (
             conversations.map((c) => (
               <div
@@ -279,17 +275,17 @@ function ChatContent() {
                 onClick={() => selectConversation(c.id)}
                 className={`group flex items-center justify-between p-2.5 rounded-lg text-xs cursor-pointer transition ${
                   activeConvId === c.id
-                    ? 'bg-indigo-50/80 text-indigo-900 font-medium border border-indigo-200/60'
-                    : 'text-slate-600 hover:bg-slate-100'
+                    ? 'bg-slate-800 text-sky-300 font-medium border border-slate-700'
+                    : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
                 }`}
               >
                 <div className="flex items-center gap-2 truncate">
-                  <FileText className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                  <FileText className="h-3.5 w-3.5 text-slate-500 shrink-0" />
                   <span className="truncate">{c.title}</span>
                 </div>
                 <button
                   onClick={(e) => handleDeleteConversation(e, c.id)}
-                  className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-red-600 rounded transition"
+                  className="opacity-0 group-hover:opacity-100 p-1 text-slate-500 hover:text-rose-400 rounded transition"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -300,17 +296,17 @@ function ChatContent() {
       </aside>
 
       {/* Main Chat Interface */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden bg-slate-50/40 relative">
+      <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#0B1120] relative">
         {/* Messages Stream */}
         <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-6">
           {messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto p-6">
-              <div className="h-12 w-12 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-4">
+              <div className="h-12 w-12 rounded-2xl bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center mb-4">
                 <Sparkles className="h-6 w-6" />
               </div>
-              <h2 className="text-lg font-bold text-slate-900">What would you like to know?</h2>
-              <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-                Ask questions across college regulations, attendance condonations, backlog rules, or placement criteria. Every claim is evidence-grounded.
+              <h2 className="text-lg font-bold text-white">Ask CampusMind AI</h2>
+              <p className="mt-1.5 text-xs text-slate-400 leading-relaxed">
+                Ask about BMSIT&amp;M attendance, CIE/SEE exams, placements, NSS/NCMC, or circulars. Click any citation card to inspect exact PDF provenance.
               </p>
             </div>
           ) : (
@@ -322,8 +318,8 @@ function ChatContent() {
                 <div
                   className={`max-w-3xl rounded-2xl p-4 sm:p-5 shadow-sm ${
                     m.role === 'user'
-                      ? 'bg-indigo-600 text-white rounded-br-none'
-                      : 'bg-white border border-slate-200 text-slate-800 rounded-bl-none'
+                      ? 'bg-sky-600 text-white rounded-br-none'
+                      : 'bg-[#111827] border border-slate-800 text-slate-200 rounded-bl-none'
                   }`}
                 >
                   {/* Status header for assistant (Admin view only) */}
@@ -382,39 +378,45 @@ function ChatContent() {
                     </div>
                   )}
 
-                  {/* Citation Cards (Admin view only) */}
-                  {m.role === 'assistant' && isAdminMode && m.citations && m.citations.length > 0 && (
-                    <div className="mt-4 border-t border-slate-100 pt-3">
-                      <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1">
-                        <BookOpen className="h-3.5 w-3.5 text-indigo-500" />
-                        Grounded Institutional Evidence
+                  {/* Evidence Explorer Citation Cards (Visible to all users) */}
+                  {m.role === 'assistant' && m.citations && m.citations.length > 0 && (
+                    <div className="mt-4 border-t border-slate-800 pt-3">
+                      <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <BookOpen className="h-3.5 w-3.5 text-sky-400" />
+                        Evidence Explorer ({m.citations.length} source{m.citations.length > 1 ? 's' : ''})
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {m.citations.map((c, i) => (
-                          <div
+                          <button
+                            type="button"
                             key={i}
                             onClick={() => setSelectedCitation(c)}
-                            className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-indigo-50/50 hover:border-indigo-300 transition cursor-pointer flex flex-col justify-between"
+                            className="text-left p-2.5 rounded-xl border border-slate-800 bg-slate-900/70 hover:bg-slate-800 hover:border-sky-500/50 transition cursor-pointer flex flex-col justify-between"
                           >
                             <div>
-                              <div className="font-semibold text-xs text-slate-900 truncate">
+                              <div className="font-semibold text-xs text-slate-100 truncate">
                                 {c.document_title}
                               </div>
-                              <div className="text-[11px] text-indigo-600 font-medium mt-0.5">
+                              {c.filename && (
+                                <div className="text-[10px] text-slate-500 truncate">
+                                  {c.filename}
+                                </div>
+                              )}
+                              <div className="text-[11px] text-sky-400 font-medium mt-0.5">
                                 Page {c.page_number} • {c.section_title || 'General'}
                               </div>
-                              <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">
+                              <p className="text-[11px] text-slate-400 mt-1 line-clamp-2">
                                 &ldquo;{c.snippet}&rdquo;
                               </p>
                             </div>
-                            <div className="text-[10px] text-slate-400 mt-2 flex items-center justify-between">
-                              <span>Relevance: {(c.relevance_score * 100).toFixed(0)}%</span>
-                              <span className="text-indigo-600 font-medium flex items-center gap-0.5">
+                            <div className="text-[10px] text-slate-500 mt-2 flex items-center justify-between">
+                              <span>{c.academic_year || 'Institutional Record'}</span>
+                              <span className="text-sky-400 font-medium flex items-center gap-0.5">
                                 Inspect <ExternalLink className="h-2.5 w-2.5" />
                               </span>
                             </div>
-                          </div>
+                          </button>
                         ))}
                       </div>
                     </div>
@@ -426,10 +428,10 @@ function ChatContent() {
 
           {isLoading && (
             <div className="flex items-start">
-              <div className="max-w-md rounded-2xl p-4 bg-white border border-slate-200 shadow-sm flex items-center gap-3">
-                <div className="h-4 w-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-                <span className="text-xs text-slate-600 font-medium">
-                  {isAdminMode ? 'Querying vector chunks, full-text index & reasoning...' : 'Thinking...'}
+              <div className="max-w-md rounded-2xl p-4 bg-[#111827] border border-slate-800 shadow-sm flex items-center gap-3">
+                <div className="h-4 w-4 border-2 border-sky-400 border-t-transparent rounded-full animate-spin" />
+                <span className="text-xs text-slate-300 font-medium">
+                  Retrieving evidence &amp; verifying claims...
                 </span>
               </div>
             </div>
@@ -439,7 +441,7 @@ function ChatContent() {
         </div>
 
         {/* Input Bar */}
-        <div className="p-3 sm:p-4 bg-white border-t border-slate-200">
+        <div className="p-3 sm:p-4 bg-[#0F172A] border-t border-slate-800">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -452,12 +454,12 @@ function ChatContent() {
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
               placeholder="Ask an academic, attendance, placement, or examination question..."
-              className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition bg-slate-50/50"
+              className="flex-1 px-4 py-2.5 rounded-xl border border-slate-700 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition bg-[#111827]"
             />
             <button
               type="submit"
               disabled={!inputMessage.trim() || isLoading}
-              className="p-2.5 sm:px-4 sm:py-2.5 rounded-xl bg-indigo-600 text-white font-medium text-xs hover:bg-indigo-700 disabled:opacity-50 transition shadow-sm flex items-center gap-1.5"
+              className="p-2.5 sm:px-4 sm:py-2.5 rounded-xl bg-sky-600 text-white font-semibold text-xs hover:bg-sky-500 disabled:opacity-50 transition shadow-sm flex items-center gap-1.5"
             >
               <Send className="h-4 w-4" />
               <span className="hidden sm:inline">Send</span>
@@ -466,17 +468,17 @@ function ChatContent() {
         </div>
       </div>
 
-      {/* Evidence Viewer Drawer (Admin view only) */}
-      {isAdminMode && selectedCitation && (
-        <div className="fixed inset-y-0 right-0 w-full sm:w-96 bg-white shadow-2xl border-l border-slate-200 z-50 flex flex-col p-6 animate-in slide-in-from-right duration-200">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
-            <div className="flex items-center gap-2 text-indigo-600 font-semibold text-sm">
+      {/* Evidence Explorer Drawer (Accessible to all users) */}
+      {selectedCitation && (
+        <div className="fixed inset-y-0 right-0 w-full sm:w-96 bg-[#111827] text-slate-100 shadow-2xl border-l border-slate-800 z-50 flex flex-col p-6">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-4">
+            <div className="flex items-center gap-2 text-sky-400 font-semibold text-sm">
               <BookOpen className="h-4 w-4" />
-              Source Provenance
+              Evidence Explorer
             </div>
             <button
               onClick={() => setSelectedCitation(null)}
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
             >
               <X className="h-4 w-4" />
             </button>
@@ -484,51 +486,83 @@ function ChatContent() {
 
           <div className="space-y-4 flex-1 overflow-y-auto custom-scrollbar">
             <div>
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                Document
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                Document Title
               </span>
-              <h3 className="font-bold text-slate-900 text-sm mt-0.5">
+              <h3 className="font-bold text-white text-sm mt-0.5">
                 {selectedCitation.document_title}
               </h3>
+              {selectedCitation.filename && (
+                <p className="text-xs text-slate-400 mt-0.5 break-all">
+                  File: <span className="font-mono text-slate-300">{selectedCitation.filename}</span>
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                <span className="text-slate-400 text-[10px] block">PAGE</span>
-                <span className="font-bold text-slate-800">
+              <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                <span className="text-slate-500 text-[10px] block">PAGE NUMBER</span>
+                <span className="font-bold text-sky-300">
                   Page {selectedCitation.page_number}
                 </span>
               </div>
-              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                <span className="text-slate-400 text-[10px] block">RELEVANCE</span>
-                <span className="font-bold text-emerald-600">
+              <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                <span className="text-slate-500 text-[10px] block">RELEVANCE</span>
+                <span className="font-bold text-emerald-400">
                   {(selectedCitation.relevance_score * 100).toFixed(0)}% Match
                 </span>
               </div>
             </div>
 
+            {(selectedCitation.academic_year || selectedCitation.version) && (
+              <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                {selectedCitation.academic_year && (
+                  <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800">
+                    Year: {selectedCitation.academic_year}
+                  </span>
+                )}
+                {selectedCitation.version && (
+                  <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800">
+                    Version: v{selectedCitation.version}
+                  </span>
+                )}
+              </div>
+            )}
+
             <div>
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                 Section Heading
               </span>
-              <div className="text-xs font-semibold text-slate-700 mt-1">
+              <div className="text-xs font-semibold text-slate-200 mt-1">
                 {selectedCitation.section_title || 'General Clause'}
               </div>
             </div>
 
             <div>
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                Extracted Grounding Evidence
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                Extracted Passage
               </span>
-              <div className="mt-1 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed font-mono">
+              <div className="mt-1 p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200 leading-relaxed font-mono">
                 {selectedCitation.snippet}
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-100 text-[11px] text-indigo-800 flex items-start gap-2">
-              <Info className="h-4 w-4 shrink-0 text-indigo-600 mt-0.5" />
+            {selectedCitation.source_url && (
+              <a
+                href={selectedCitation.source_url}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center justify-between p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 text-xs font-semibold text-sky-300 hover:bg-sky-500/20 transition"
+              >
+                <span>Open Original Source URL</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
+
+            <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-[11px] text-slate-400 flex items-start gap-2">
+              <Info className="h-4 w-4 shrink-0 text-sky-400 mt-0.5" />
               <span>
-                This passage was extracted from authorized college records and used by the reasoning engine to verify the answer.
+                This passage was retrieved from official BMSIT&amp;M records and verified against the answer.
               </span>
             </div>
           </div>

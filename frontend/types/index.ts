@@ -12,12 +12,14 @@ export interface UserProfile {
 export interface CitationItem {
   document_id: string;
   document_title: string;
+  filename?: string;
   page_number: number;
   section_title?: string;
   relevance_score: number;
   snippet: string;
   academic_year?: string;
   version?: string;
+  source_url?: string;
 }
 
 export interface ChatMessage {
@@ -108,6 +110,42 @@ export interface PolicyConflict {
   created_at: string;
 }
 
+export interface PolicyCitation {
+  document_id: string;
+  document_title: string;
+  filename?: string;
+  page_number: number;
+  snippet: string;
+}
+
+export interface PolicyChangeItem {
+  change_type: 'added' | 'removed' | 'modified';
+  topic: string;
+  document_a_value?: string | null;
+  document_b_value?: string | null;
+  practical_impact: string;
+  doc_a_citation?: PolicyCitation | null;
+  doc_b_citation?: PolicyCitation | null;
+}
+
+export interface PolicyCompareResponse {
+  document_a_title: string;
+  document_b_title: string;
+  has_conflicts: boolean;
+  summary: string;
+  differences: Array<{ clause: string; document_a_value: string; document_b_value: string; status: string }>;
+  detected_conflicts: PolicyConflict[];
+  document_a_meta?: Record<string, any>;
+  document_b_meta?: Record<string, any>;
+  newer_document?: 'document_a' | 'document_b' | 'equal' | 'undetermined';
+  newer_document_reason?: string;
+  added_rules?: PolicyChangeItem[];
+  removed_rules?: PolicyChangeItem[];
+  modified_rules?: PolicyChangeItem[];
+  citations_a?: PolicyCitation[];
+  citations_b?: PolicyCitation[];
+}
+
 export interface EvaluationRun {
   id: string;
   dataset_name: string;
@@ -115,11 +153,15 @@ export interface EvaluationRun {
   total_questions: number;
   metrics: {
     accuracy?: number;
+    retrieval_relevance?: number;
     recall_at_k?: number;
     mrr?: number;
     avg_faithfulness?: number;
     citation_precision?: number;
+    unsupported_claim_rate?: number;
+    abstention_quality?: number;
     avg_latency_ms?: number;
+    measured?: boolean;
   };
   created_at: string;
 }

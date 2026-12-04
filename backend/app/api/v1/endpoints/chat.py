@@ -38,7 +38,20 @@ def send_chat_message(
         db.commit()
         db.refresh(conv)
 
-    # 2. Record User Message
+    # 2. Fetch recent conversation history for follow-up context before recording current turn
+    recent_history_rows = (
+        db.query(Message)
+        .filter(Message.conversation_id == conv.id)
+        .order_by(Message.created_at.desc())
+        .limit(6)
+        .all()
+    )
+    conversation_history = [
+        {"role": m.role, "content": m.content}
+        for m in reversed(recent_history_rows)
+    ]
+
+    # 3. Record User Message
     user_msg = Message(
         id=str(uuid.uuid4()),
         conversation_id=conv.id,
@@ -48,13 +61,14 @@ def send_chat_message(
     db.add(user_msg)
     db.commit()
 
-    # 3. Execute LangGraph Agentic Reasoning Workflow
+    # 4. Execute LangGraph Agentic Reasoning Workflow
     workflow = CampusMindAgentWorkflow(db)
     agent_output = workflow.run(
         query=request.message,
         department_id=request.department_id,
         document_category=request.document_category,
-        academic_year=request.academic_year
+        academic_year=request.academic_year,
+        conversation_history=conversation_history,
     )
 
     latency_ms = int((time.time() - start_time) * 1000)
@@ -84,20 +98,26 @@ def send_chat_message(
             relevance_score=cit["relevance_score"],
             citation_metadata={
                 "title": cit["document_title"],
+                "filename": cit.get("filename"),
                 "section": cit.get("section_title"),
-                "snippet": cit["snippet"]
+                "snippet": cit["snippet"],
+                "academic_year": cit.get("academic_year"),
+                "version": cit.get("version"),
+                "source_url": cit.get("source_url"),
             }
         )
         db.add(evidence_record)
         citations_response.append(CitationItem(
             document_id=cit["document_id"],
             document_title=cit["document_title"],
+            filename=cit.get("filename"),
             page_number=cit["page_number"],
             section_title=cit.get("section_title"),
             relevance_score=cit["relevance_score"],
             snippet=cit["snippet"],
             academic_year=cit.get("academic_year"),
-            version=cit.get("version")
+            version=cit.get("version"),
+            source_url=cit.get("source_url"),
         ))
     db.commit()
 
@@ -155,10 +175,14 @@ def get_conversation_messages(
                 cits.append(CitationItem(
                     document_id=ev.document_id,
                     document_title=meta.get("title", "Document"),
+                    filename=meta.get("filename"),
                     page_number=ev.page_number,
                     section_title=meta.get("section"),
                     relevance_score=ev.relevance_score,
-                    snippet=meta.get("snippet", "")
+                    snippet=meta.get("snippet", ""),
+                    academic_year=meta.get("academic_year"),
+                    version=meta.get("version"),
+                    source_url=meta.get("source_url"),
                 ))
         results.append(MessageResponse(
             id=m.id,

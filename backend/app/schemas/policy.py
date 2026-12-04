@@ -28,6 +28,24 @@ class ConflictItem(BaseModel):
             return str(v)
         return v
 
+class PolicyCitation(BaseModel):
+    document_id: str
+    document_title: str
+    filename: Optional[str] = None
+    page_number: int = 1
+    snippet: str = ""
+
+
+class PolicyChangeItem(BaseModel):
+    change_type: str  # "added" | "removed" | "modified"
+    topic: str
+    document_a_value: Optional[str] = None
+    document_b_value: Optional[str] = None
+    practical_impact: str
+    doc_a_citation: Optional[PolicyCitation] = None
+    doc_b_citation: Optional[PolicyCitation] = None
+
+
 class PolicyCompareResponse(BaseModel):
     document_a_title: str
     document_b_title: str
@@ -35,6 +53,15 @@ class PolicyCompareResponse(BaseModel):
     summary: str
     differences: List[Dict[str, Any]]
     detected_conflicts: List[ConflictItem] = []
+    document_a_meta: Dict[str, Any] = {}
+    document_b_meta: Dict[str, Any] = {}
+    newer_document: str = "undetermined"
+    newer_document_reason: str = ""
+    added_rules: List[PolicyChangeItem] = []
+    removed_rules: List[PolicyChangeItem] = []
+    modified_rules: List[PolicyChangeItem] = []
+    citations_a: List[PolicyCitation] = []
+    citations_b: List[PolicyCitation] = []
 
     @field_validator("*", mode="before")
     @classmethod

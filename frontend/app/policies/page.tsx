@@ -10,51 +10,103 @@ import {
   ShieldAlert,
   Clock,
   Check,
-  X
+  X,
+  PlusCircle,
+  MinusCircle,
+  RefreshCw,
+  FileText,
+  Upload,
+  Loader2,
+  Sparkles
 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { CollegeDocument, PolicyConflict } from '@/types';
+import { CollegeDocument, PolicyConflict, PolicyCompareResponse, PolicyChangeItem } from '@/types';
 
 export default function PolicyComparisonPage() {
   const [documents, setDocuments] = useState<CollegeDocument[]>([]);
   const [docAId, setDocAId] = useState<string>('');
   const [docBId, setDocBId] = useState<string>('');
+  const [topicFocus, setTopicFocus] = useState<string>('');
   const [isComparing, setIsComparing] = useState(false);
-  const [comparisonResult, setComparisonResult] = useState<any | null>(null);
+  const [compareError, setCompareError] = useState<string | null>(null);
+  const [comparisonResult, setComparisonResult] = useState<PolicyCompareResponse | null>(null);
   const [conflicts, setConflicts] = useState<PolicyConflict[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Quick upload for comparison (faculty/admin)
+  const [userRole, setUserRole] = useState<string>('student');
+  const [uploadingSlot, setUploadingSlot] = useState<'A' | 'B' | null>(null);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('campusmind_user');
+        if (saved) setUserRole(JSON.parse(saved)?.role || 'student');
+      } catch {}
+    }
     loadData();
   }, []);
 
+  const canUpload = ['faculty', 'department_admin', 'super_admin'].includes(userRole);
+
   const loadData = async () => {
+    setLoading(true);
     try {
       const [docs, cfList] = await Promise.all([
         api.listDocuments(),
         api.listConflicts(),
       ]);
-      setDocuments(docs);
-      setConflicts(cfList);
-      if (docs.length >= 2) {
-        setDocAId(docs[0].id);
-        setDocBId(docs[1].id);
+      const validDocs = Array.isArray(docs) ? docs : [];
+      setDocuments(validDocs);
+      setConflicts(Array.isArray(cfList) ? cfList : []);
+      if (validDocs.length >= 2) {
+        setDocAId((prev) => prev || validDocs[0].id);
+        setDocBId((prev) => prev || validDocs[1].id);
       }
     } catch (e) {
       console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleQuickUpload = async (slot: 'A' | 'B', file: File | undefined) => {
+    if (!file) return;
+    setUploadingSlot(slot);
+    setCompareError(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('title', file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' '));
+      fd.append('document_category', 'academic_regulations');
+      fd.append('academic_year', '2025-2026');
+      fd.append('version', '1.0');
+      const created = await api.uploadDocument(fd);
+      await loadData();
+      if (slot === 'A') setDocAId(created.id);
+      else setDocBId(created.id);
+    } catch (err: any) {
+      setCompareError(err?.message || `Failed to upload Document ${slot}`);
+    } finally {
+      setUploadingSlot(null);
     }
   };
 
   const handleCompare = async () => {
-    if (!docAId || !docBId || docAId === docBId) return;
+    if (!docAId || !docBId) return;
+    if (docAId === docBId) {
+      setCompareError('Please select two different documents to compare.');
+      return;
+    }
     setIsComparing(true);
+    setCompareError(null);
     try {
-      const res = await api.comparePolicies(docAId, docBId);
+      const res = await api.comparePolicies(docAId, docBId, topicFocus);
       setComparisonResult(res);
-      // Reload conflicts list
       const cfList = await api.listConflicts();
-      setConflicts(cfList);
-    } catch (err) {
-      console.error(err);
+      setConflicts(Array.isArray(cfList) ? cfList : []);
+    } catch (err: any) {
+      setCompareError(err?.message || 'Policy comparison failed.');
     } finally {
       setIsComparing(false);
     }
@@ -71,187 +123,348 @@ export default function PolicyComparisonPage() {
     }
   };
 
+  const addedRules = comparisonResult?.added_rules || [];
+  const removedRules = comparisonResult?.removed_rules || [];
+  const modifiedRules = comparisonResult?.modified_rules || [];
+
   return (
-    <div className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-8">
-      {/* Page Header */}
-      <div className="pb-6 border-b border-slate-200">
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-          <Scale className="h-6 w-6 text-indigo-600" />
-          Policy Intelligence & Conflict Detection
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Detect contradictory statements, differing cohort rules, and verify document supersession status across institutional guidelines.
-        </p>
-      </div>
-
-      {/* Comparison Engine Controls */}
-      <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
-        <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider mb-4 flex items-center gap-2">
-          <GitCompare className="h-4 w-4 text-indigo-600" />
-          Compare Documents Side-by-Side
-        </h2>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="flex-1 bg-[#0B1120] text-slate-100">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-8">
+        {/* Page Header */}
+        <div className="pb-6 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Document A (Baseline)</label>
-            <select
-              value={docAId}
-              onChange={(e) => setDocAId(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 bg-white"
-            >
-              {documents.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.title} ({d.academic_year} • v{d.version})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Document B (Comparison Target)</label>
-            <select
-              value={docBId}
-              onChange={(e) => setDocBId(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 bg-white"
-            >
-              {documents.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.title} ({d.academic_year} • v{d.version})
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="mt-4 flex justify-end">
-          <button
-            onClick={handleCompare}
-            disabled={isComparing || !docAId || !docBId || docAId === docBId}
-            className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-xs hover:bg-indigo-700 disabled:opacity-50 transition shadow-sm flex items-center gap-2"
-          >
-            {isComparing ? 'Analyzing Clauses...' : 'Run Policy Diff'}
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        {/* Diff Result */}
-        {comparisonResult && (
-          <div className="mt-6 pt-6 border-t border-slate-100">
-            <div className="flex items-center gap-2 mb-3">
-              {comparisonResult.has_conflicts ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                  <AlertTriangle className="h-3.5 w-3.5" />
-                  Policy Conflict Detected
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  No Direct Conflicts Found
-                </span>
-              )}
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-300 mb-1">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Signature Intelligence</span>
             </div>
-
-            <p className="text-xs text-slate-600 leading-relaxed font-medium">
-              {comparisonResult.summary}
+            <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+              <Scale className="h-6 w-6 text-sky-400" />
+              Policy Intelligence &amp; Circular Diff
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-400 mt-1">
+              Compare two BMSIT&amp;M documents side-by-side to uncover added, removed, and modified rules, changed dates or percentages, practical impacts, and exact source citations.
             </p>
+          </div>
+        </div>
 
-            {comparisonResult.differences.length > 0 && (
-              <div className="mt-4 border border-slate-200 rounded-xl overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold">
-                    <tr>
-                      <th className="p-3">Clause</th>
-                      <th className="p-3">{comparisonResult.document_a_title}</th>
-                      <th className="p-3">{comparisonResult.document_b_title}</th>
-                      <th className="p-3">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {comparisonResult.differences.map((diff: any, idx: number) => (
-                      <tr key={idx} className="hover:bg-slate-50/50">
-                        <td className="p-3 font-semibold text-slate-800">{diff.clause}</td>
-                        <td className="p-3 text-slate-600 font-mono">{diff.document_a_value}</td>
-                        <td className="p-3 text-slate-600 font-mono">{diff.document_b_value}</td>
-                        <td className="p-3">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-100 text-amber-800">
-                            {diff.status}
-                          </span>
-                        </td>
-                      </tr>
+        {/* Comparison Engine Controls */}
+        <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800 shadow-lg space-y-4">
+          <h2 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+            <GitCompare className="h-4 w-4 text-sky-400" />
+            Select or Upload Two Documents to Compare
+          </h2>
+
+          {loading ? (
+            <div className="py-6 flex items-center gap-2 text-xs text-slate-400">
+              <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+              <span>Loading institutional documents...</span>
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-200">Document A (Baseline / Older)</label>
+                    {canUpload && (
+                      <label className="text-[11px] text-sky-400 hover:text-sky-300 cursor-pointer inline-flex items-center gap-1">
+                        <Upload className="h-3 w-3" />
+                        <span>{uploadingSlot === 'A' ? 'Uploading...' : 'Upload PDF'}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,.docx,.txt"
+                          className="hidden"
+                          onChange={(e) => handleQuickUpload('A', e.target.files?.[0])}
+                        />
+                      </label>
+                    )}
+                  </div>
+                  <select
+                    value={docAId}
+                    onChange={(e) => setDocAId(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-700 text-xs text-slate-100 focus:ring-2 focus:ring-sky-500 bg-[#0B1120]"
+                  >
+                    {documents.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.title} ({d.academic_year} • v{d.version} • {d.processing_status})
+                      </option>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Flagged Institutional Conflicts Ledger */}
-      <div className="space-y-4">
-        <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-          <ShieldAlert className="h-5 w-5 text-amber-600" />
-          Flagged Policy Conflicts & Administrative Actions
-        </h2>
-
-        {conflicts.length === 0 ? (
-          <div className="p-8 text-center bg-white rounded-2xl border border-slate-200 text-xs text-slate-400">
-            No unresolved policy conflicts recorded.
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {conflicts.map((cf) => (
-              <div
-                key={cf.id}
-                className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
-              >
-                <div className="space-y-1 max-w-2xl">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
-                      {cf.conflict_type.replace(/_/g, ' ')}
-                    </span>
-                    <span className="text-xs text-slate-400 font-medium">
-                      Confidence: {(cf.confidence * 100).toFixed(0)}%
-                    </span>
-                  </div>
-                  <p className="text-xs font-medium text-slate-800 leading-relaxed">
-                    {cf.description}
-                  </p>
-                  <div className="text-[11px] text-slate-400">
-                    Referenced Documents: <span className="font-semibold text-slate-600">{cf.doc_a_title}</span> vs <span className="font-semibold text-slate-600">{cf.doc_b_title}</span>
-                  </div>
+                  </select>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full ${
-                    cf.review_status === 'pending'
-                      ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                      : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                  }`}>
-                    {cf.review_status.toUpperCase()}
-                  </span>
+                <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-200">Document B (Comparison / Newer)</label>
+                    {canUpload && (
+                      <label className="text-[11px] text-sky-400 hover:text-sky-300 cursor-pointer inline-flex items-center gap-1">
+                        <Upload className="h-3 w-3" />
+                        <span>{uploadingSlot === 'B' ? 'Uploading...' : 'Upload PDF'}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,.docx,.txt"
+                          className="hidden"
+                          onChange={(e) => handleQuickUpload('B', e.target.files?.[0])}
+                        />
+                      </label>
+                    )}
+                  </div>
+                  <select
+                    value={docBId}
+                    onChange={(e) => setDocBId(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-700 text-xs text-slate-100 focus:ring-2 focus:ring-sky-500 bg-[#0B1120]"
+                  >
+                    {documents.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.title} ({d.academic_year} • v{d.version} • {d.processing_status})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
-                  {cf.review_status === 'pending' && (
-                    <div className="flex items-center gap-1.5 ml-2">
+              <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between pt-1">
+                <input
+                  type="text"
+                  value={topicFocus}
+                  onChange={(e) => setTopicFocus(e.target.value)}
+                  placeholder="Optional focus (e.g., attendance %, backlog eligibility, exam fees, deadlines)..."
+                  className="flex-1 px-3.5 py-2 rounded-xl bg-[#0B1120] border border-slate-700 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                />
+                <button
+                  onClick={handleCompare}
+                  disabled={isComparing || !docAId || !docBId || docAId === docBId}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-sky-600 text-white font-semibold text-xs hover:bg-sky-500 disabled:opacity-50 transition shadow-sm shrink-0"
+                >
+                  {isComparing ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Comparing Policies...
+                    </>
+                  ) : (
+                    <>
+                      Run Policy Intelligence
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </>
+                  )}
+                </button>
+              </div>
+            </>
+          )}
+
+          {compareError && (
+            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>{compareError}</span>
+            </div>
+          )}
+
+          {/* Side-by-Side Comparison Results */}
+          {comparisonResult && (
+            <div className="mt-6 pt-6 border-t border-slate-800 space-y-6">
+              {/* Summary & Newer Document Banner */}
+              <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    {comparisonResult.has_conflicts ? (
+                      <AlertTriangle className="h-4 w-4 text-amber-400" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                    )}
+                    <span className="text-sm font-bold text-white">
+                      {comparisonResult.document_a_title} vs. {comparisonResult.document_b_title}
+                    </span>
+                  </div>
+                  <span
+                    className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                      comparisonResult.newer_document === 'undetermined'
+                        ? 'bg-slate-800 text-slate-300 border-slate-700'
+                        : 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                    }`}
+                  >
+                    {comparisonResult.newer_document === 'document_a'
+                      ? `Newer: ${comparisonResult.document_a_title}`
+                      : comparisonResult.newer_document === 'document_b'
+                      ? `Newer: ${comparisonResult.document_b_title}`
+                      : comparisonResult.newer_document === 'equal'
+                      ? 'Same Effective Date'
+                      : 'Newer Policy: Undetermined'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">{comparisonResult.summary}</p>
+                {comparisonResult.newer_document_reason && (
+                  <p className="text-[11px] text-slate-400">
+                    Timeline basis: {comparisonResult.newer_document_reason}
+                  </p>
+                )}
+              </div>
+
+              {/* Change Counts */}
+              <div className="grid grid-cols-3 gap-3">
+                <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+                  <div className="text-[11px] text-emerald-300 font-semibold flex items-center gap-1.5">
+                    <PlusCircle className="h-3.5 w-3.5" /> Added Rules
+                  </div>
+                  <div className="text-xl font-bold text-white mt-1">{addedRules.length}</div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25">
+                  <div className="text-[11px] text-amber-300 font-semibold flex items-center gap-1.5">
+                    <RefreshCw className="h-3.5 w-3.5" /> Modified Rules
+                  </div>
+                  <div className="text-xl font-bold text-white mt-1">{modifiedRules.length}</div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25">
+                  <div className="text-[11px] text-rose-300 font-semibold flex items-center gap-1.5">
+                    <MinusCircle className="h-3.5 w-3.5" /> Removed Rules
+                  </div>
+                  <div className="text-xl font-bold text-white mt-1">{removedRules.length}</div>
+                </div>
+              </div>
+
+              {/* Structured Side-by-Side Diff Cards */}
+              {addedRules.length + removedRules.length + modifiedRules.length === 0 ? (
+                <div className="p-5 rounded-xl bg-slate-900/60 border border-slate-800 text-xs text-slate-400">
+                  No concrete rule additions, removals, or modifications were detected across the indexed text of these two documents.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {[...modifiedRules, ...addedRules, ...removedRules].map((item: PolicyChangeItem, idx: number) => (
+                    <div key={idx} className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-white">{item.topic}</span>
+                        <span
+                          className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${
+                            item.change_type === 'added'
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              : item.change_type === 'removed'
+                              ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                              : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                          }`}
+                        >
+                          {item.change_type}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                        <div className="p-3 rounded-lg bg-[#0B1120] border border-slate-800">
+                          <div className="text-[10px] font-semibold text-slate-500 uppercase mb-1">
+                            {comparisonResult.document_a_title}
+                          </div>
+                          <div className="text-slate-200 font-medium">
+                            {item.document_a_value || <span className="text-slate-500 italic">Not present</span>}
+                          </div>
+                          {item.doc_a_citation && (
+                            <div className="mt-2 pt-2 border-t border-slate-800/80 text-[11px] text-slate-400">
+                              <span className="text-sky-400 font-semibold">Page {item.doc_a_citation.page_number}</span>
+                              {item.doc_a_citation.filename && ` • ${item.doc_a_citation.filename}`}
+                              <p className="mt-1 line-clamp-2 text-slate-500">&ldquo;{item.doc_a_citation.snippet}&rdquo;</p>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="p-3 rounded-lg bg-[#0B1120] border border-slate-800">
+                          <div className="text-[10px] font-semibold text-slate-500 uppercase mb-1">
+                            {comparisonResult.document_b_title}
+                          </div>
+                          <div className="text-slate-200 font-medium">
+                            {item.document_b_value || <span className="text-slate-500 italic">Not present</span>}
+                          </div>
+                          {item.doc_b_citation && (
+                            <div className="mt-2 pt-2 border-t border-slate-800/80 text-[11px] text-slate-400">
+                              <span className="text-sky-400 font-semibold">Page {item.doc_b_citation.page_number}</span>
+                              {item.doc_b_citation.filename && ` • ${item.doc_b_citation.filename}`}
+                              <p className="mt-1 line-clamp-2 text-slate-500">&ldquo;{item.doc_b_citation.snippet}&rdquo;</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="text-xs text-slate-300 bg-slate-800/50 rounded-lg px-3 py-2 border border-slate-700/60">
+                        <span className="font-semibold text-sky-300">Practical Impact: </span>
+                        {item.practical_impact}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Detected Conflicts Resolution Log */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <ShieldAlert className="h-5 w-5 text-amber-400" />
+              Institutional Conflict &amp; Supersession Log
+            </h2>
+            <span className="text-xs text-slate-400 font-medium">{conflicts.length} Recorded</span>
+          </div>
+
+          {conflicts.length === 0 ? (
+            <div className="p-8 rounded-2xl bg-[#111827] border border-slate-800 text-center text-slate-400 text-sm">
+              No policy conflicts detected across active documents.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4">
+              {conflicts.map((cf) => (
+                <div
+                  key={cf.id}
+                  className="p-5 rounded-2xl bg-[#111827] border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1.5 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                          cf.review_status === 'pending'
+                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                            : cf.review_status === 'confirmed_superseded'
+                            ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                            : cf.review_status === 'resolved'
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            : 'bg-slate-800 text-slate-400 border-slate-700'
+                        }`}
+                      >
+                        {cf.review_status.replace('_', ' ').toUpperCase()}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-400">
+                        Confidence: {(cf.confidence * 100).toFixed(0)}%
+                      </span>
+                      <span className="text-[11px] text-slate-500 flex items-center gap-1">
+                        <Clock className="h-3 w-3" /> {new Date(cf.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
+
+                    <p className="text-xs sm:text-sm text-slate-100 font-medium leading-relaxed">
+                      {cf.description}
+                    </p>
+
+                    <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                      <span className="font-semibold text-slate-300">{cf.doc_a_title}</span>
+                      <span>vs.</span>
+                      <span className="font-semibold text-slate-300">{cf.doc_b_title}</span>
+                    </div>
+                  </div>
+
+                  {canUpload && cf.review_status === 'pending' && (
+                    <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={() => handleUpdateStatus(cf.id, 'confirmed_superseded')}
-                        className="px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition"
+                        className="px-3 py-1.5 rounded-lg bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 border border-sky-500/30 text-xs font-semibold transition flex items-center gap-1"
                       >
-                        Confirm Superseded
+                        <Check className="h-3.5 w-3.5" /> Confirm Supersession
                       </button>
                       <button
-                        onClick={() => handleUpdateStatus(cf.id, 'resolved')}
-                        className="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition"
+                        onClick={() => handleUpdateStatus(cf.id, 'dismissed')}
+                        className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs font-semibold transition flex items-center gap-1"
                       >
-                        Resolve
+                        <X className="h-3.5 w-3.5" /> Dismiss
                       </button>
                     </div>
                   )}
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
