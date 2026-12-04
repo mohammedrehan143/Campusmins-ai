@@ -30,7 +30,7 @@ class CrossEncoderReranker:
         
         for cand in candidates:
             content_words = set(re.findall(r"[\w]+(?:[.%/-][\w]+)*", cand.content.lower()))
-            section_words = set(re.findall(r"[\w]+(?:[.%/-][\w]+)*", (cand.section_title or "").lower()))
+            section_words = set(re.findall(r"[\w]+(?:[.%/-][\w]+)*", f"{cand.document_title or ''} {cand.section_title or ''}".lower()))
             
             # Intersection ratio
             intersection = query_words.intersection(content_words)

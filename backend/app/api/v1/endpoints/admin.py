@@ -1,9 +1,10 @@
 from typing import Dict, Any, List
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from app.database.session import get_db
-from app.database.models import Document, DocumentChunk, Message, Feedback, Profile, PolicyConflict
+from app.database.models import Document, DocumentChunk, Message, Feedback, Profile, PolicyConflict, KnowledgeGap
 from app.security.roles import require_dept_admin, require_super_admin
 
 router = APIRouter()
@@ -24,8 +25,9 @@ def get_analytics(
     avg_rating = db.query(func.avg(Feedback.rating)).scalar() or 0.0
     total_feedbacks = db.query(Feedback).count()
 
-    # Conflicts count
+    # Conflicts & knowledge gaps count
     pending_conflicts = db.query(PolicyConflict).filter(PolicyConflict.review_status == "pending").count()
+    open_gaps = db.query(KnowledgeGap).filter(KnowledgeGap.status == "open").count()
 
     return {
         "documents": {
@@ -44,8 +46,55 @@ def get_analytics(
         },
         "policy_governance": {
             "pending_conflicts": pending_conflicts
+        },
+        "knowledge_gaps": {
+            "open_gaps": open_gaps
         }
     }
+
+
+class KnowledgeGapUpdate(BaseModel):
+    status: str
+
+
+@router.get("/knowledge-gaps")
+def list_knowledge_gaps(
+    current_user: Profile = Depends(require_dept_admin),
+    db: Session = Depends(get_db)
+):
+    gaps = (
+        db.query(KnowledgeGap)
+        .order_by(KnowledgeGap.status.asc(), KnowledgeGap.occurrence_count.desc(), KnowledgeGap.updated_at.desc())
+        .all()
+    )
+    return [{
+        "id": g.id,
+        "query": g.query,
+        "missing_detail": g.missing_detail,
+        "status": g.status,
+        "occurrence_count": g.occurrence_count,
+        "admin_notified": g.admin_notified,
+        "created_at": g.created_at,
+        "updated_at": g.updated_at,
+    } for g in gaps]
+
+
+@router.patch("/knowledge-gaps/{gap_id}")
+def update_knowledge_gap(
+    gap_id: str,
+    payload: KnowledgeGapUpdate,
+    current_user: Profile = Depends(require_dept_admin),
+    db: Session = Depends(get_db)
+):
+    gap = db.query(KnowledgeGap).filter(KnowledgeGap.id == gap_id).first()
+    if not gap:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Knowledge gap not found")
+    if payload.status not in {"open", "resolved", "dismissed"}:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid status")
+    gap.status = payload.status
+    db.commit()
+    db.refresh(gap)
+    return {"id": gap.id, "status": gap.status}
 
 @router.get("/users")
 def list_users(

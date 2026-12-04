@@ -19,6 +19,12 @@ class ResponseComposerAgent:
             if citation.get("evidence_ref") and citation["evidence_ref"] not in evidence_by_ref:
                 evidence_by_ref[citation["evidence_ref"]] = citation
 
+        if state.get("answer_status") == "retrieval_error":
+            return {
+                "final_answer": state.get("final_answer") or "I encountered a temporary technical issue while searching the knowledge base. Please try again in a moment.",
+                "reasoning_steps": state.get("reasoning_steps", []) + ["Composed technical retrieval error notice"],
+            }
+
         if not state.get("verification_passed", True):
             answer = state.get("final_answer") or "I couldn't find sufficient information in the available college documents to answer this reliably."
             if citations:
@@ -29,8 +35,7 @@ class ResponseComposerAgent:
                     if key in seen:
                         continue
                     seen.add(key)
-                    section = citation.get("section_title") or "General"
-                    source_lines.append(f"- **{citation.get('document_title', 'Document')}** (page {citation.get('page_number')}, {section})")
+                    source_lines.append(f"{citation.get('document_title', 'Document')} | Page {citation.get('page_number')}")
                 if source_lines:
                     answer = f"{answer}\n\nSources:\n" + "\n".join(source_lines)
             return {
@@ -39,20 +44,27 @@ class ResponseComposerAgent:
             }
 
         answer = (state.get("reasoning_summary") or "").strip()
+        is_multi_source_bulleted = len(citations) > 1 or "\n- " in answer or answer.startswith("- ")
 
         def render_reference(match):
             evidence_ref = f"E{match.group(1)}"
             evidence = evidence_by_ref.get(evidence_ref)
             if not evidence:
-                # Verification should have rejected unknown labels; keep this guard
-                # so an invalid marker can never be presented as a citation.
+                return ""
+            if not is_multi_source_bulleted:
                 return ""
             title = evidence.get("document_title") or "Document"
             page = evidence.get("page_number") or "unknown"
-            return f"**{title}**, p. {page}"
+            return f"({title}, p. {page})"
 
-        answer = re.sub(r"\[E(\d+)\]", render_reference, answer, flags=re.IGNORECASE)
-        answer = re.sub(r"[ \t]{2,}", " ", answer)
+        answer = re.sub(r"\s*\[E(\d+)\]", lambda m: (" " + render_reference(m)) if render_reference(m) else "", answer, flags=re.IGNORECASE)
+        answer = re.sub(r"[ \t]{2,}", " ", answer).strip()
+
+        if not is_multi_source_bulleted and citations:
+            cit = citations[0]
+            title = cit.get("filename") or cit.get("document_title") or "Document"
+            page = cit.get("page_number") or 1
+            answer = f"{answer}\n\nSource: {title} | Page {page}"
 
         conflicts = state.get("policy_conflicts", [])
         if conflicts:
@@ -63,5 +75,5 @@ class ResponseComposerAgent:
 
         return {
             "final_answer": answer,
-            "reasoning_steps": state.get("reasoning_steps", []) + ["Composed verified answer with inline document and page references"],
+            "reasoning_steps": state.get("reasoning_steps", []) + ["Composed verified natural-language answer with separate source citations"],
         }

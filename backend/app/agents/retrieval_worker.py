@@ -50,6 +50,13 @@ class RetrievalWorkerAgent:
         "transport": {"bus", "shuttle", "commute"},
     }
 
+    GENERIC_TITLE_WORDS = {
+        "college", "bmsit", "rules", "rule", "policy", "policies", "document",
+        "documents", "official", "academic", "campus", "student", "students",
+        "info", "information", "general", "guide", "guidelines", "circular",
+        "circulars", "notice", "notices", "handbook", "2024", "2025", "2026",
+    }
+
     @classmethod
     def _query_terms(cls, query: str) -> set:
         terms = {
@@ -71,9 +78,8 @@ class RetrievalWorkerAgent:
             return True
         if evidence.get("keyword_rank", 999) < 999:
             return True
-        # Keep several top semantic ranks as a paraphrase bridge; answer verification
-        # still has to establish that the evidence addresses the question.
-        return int(evidence.get("vector_rank", 999)) <= 3
+        # Keep top semantic matches only when similarity is genuinely meaningful
+        return int(evidence.get("vector_rank", 999)) <= 2 and float(evidence.get("vector_score", 0.0)) >= 0.42
 
     def execute(self, state: AgentState) -> Dict[str, Any]:
         all_evidences: Dict[str, RetrievedEvidence] = {}
@@ -91,15 +97,23 @@ class RetrievalWorkerAgent:
                 redact_sensitive_text(query_text)[:500],
                 category or "none",
             )
-            results = self.engine.retrieve(
-                db=self.db,
-                query=query_text,
-                top_k=6,
-                department_id=state.get("department_id"),
-                document_category=category,
-                academic_year=state.get("academic_year"),
-                use_reranker=True,
-            )
+            try:
+                results = self.engine.retrieve(
+                    db=self.db,
+                    query=query_text,
+                    top_k=6,
+                    department_id=state.get("department_id"),
+                    document_category=category,
+                    academic_year=state.get("academic_year"),
+                    use_reranker=True,
+                )
+            except Exception as exc:
+                logger.error("[RETRIEVAL] Technical retrieval failure: %s", type(exc).__name__)
+                return {
+                    "evidences": [],
+                    "answer_status": "retrieval_error",
+                    "reasoning_steps": state.get("reasoning_steps", []) + [f"Retrieval failed due to technical error: {type(exc).__name__}"],
+                }
 
             for result in results:
                 existing = all_evidences.get(result.chunk_id)
@@ -134,7 +148,7 @@ class RetrievalWorkerAgent:
         original_query = state["query"]
         query_tokens = {
             t.casefold() for t in re.findall(r"[\w]+", original_query)
-            if t.casefold() not in self.QUERY_STOPWORDS and len(t) > 2
+            if t.casefold() not in self.QUERY_STOPWORDS and t.casefold() not in self.GENERIC_TITLE_WORDS and len(t) > 2
         }
 
         # Direct title/filename lookup so asking about a specific uploaded document always finds it
@@ -193,7 +207,7 @@ class RetrievalWorkerAgent:
         evidence_list = sorted(
             relevant_evidence,
             key=lambda evidence: (-evidence["query_hits"], -evidence["score"], evidence["chunk_id"]),
-        )
+        )[:10]
         document_ids = sorted({evidence["document_id"] for evidence in evidence_list})
         if document_ids:
             from app.database.models import Document, DocumentChunk

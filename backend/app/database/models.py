@@ -234,3 +234,19 @@ class EvaluationResult(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     run = relationship("EvaluationRun", back_populates="results")
+
+
+class KnowledgeGap(Base):
+    __tablename__ = "knowledge_gaps"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    query = Column(Text, nullable=False)
+    normalized_query = Column(String(500), nullable=False, index=True)
+    missing_detail = Column(Text, nullable=True)
+    user_id = Column(String(36), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
+    conversation_id = Column(String(36), ForeignKey("conversations.id", ondelete="SET NULL"), nullable=True)
+    status = Column(String(50), default="open")  # open, resolved, dismissed
+    occurrence_count = Column(Integer, default=1)
+    admin_notified = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

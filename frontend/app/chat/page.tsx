@@ -33,6 +33,7 @@ function ChatContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [selectedCitation, setSelectedCitation] = useState<CitationItem | null>(null);
   const [expandedReasoning, setExpandedReasoning] = useState<Record<string, boolean>>({});
+  const [expandedEvidence, setExpandedEvidence] = useState<Record<string, boolean>>({});
   const [userRole, setUserRole] = useState<'student' | 'faculty' | 'department_admin' | 'super_admin'>('student');
   const isAdminMode = userRole === 'department_admin' || userRole === 'super_admin';
 
@@ -196,6 +197,13 @@ function ChatContent() {
     }));
   };
 
+  const toggleEvidence = (msgId: string) => {
+    setExpandedEvidence((prev) => ({
+      ...prev,
+      [msgId]: !prev[msgId],
+    }));
+  };
+
   const handleFeedbackSubmit = async () => {
     if (!feedbackMsgId) return;
     try {
@@ -218,6 +226,69 @@ function ChatContent() {
   const formatAssistantContent = (content: string) => {
     if (isAdminMode) return content;
     return content.replace(/\n*\*\*Sources & Citations:\*\*[\s\S]*$/i, '').trim();
+  };
+
+  const renderMarkdownInline = (text: string) => {
+    const parts = text.split(/(\*\*[^*]+\*\*)/g);
+    return parts.map((part, i) => {
+      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+        return (
+          <strong key={i} className="font-semibold text-[#F5F5F5]">
+            {part.slice(2, -2)}
+          </strong>
+        );
+      }
+      return <React.Fragment key={i}>{part}</React.Fragment>;
+    });
+  };
+
+  const renderAssistantMarkdown = (content: string) => {
+    const cleaned = formatAssistantContent(content);
+    const lines = cleaned.split('\n');
+    const blocks: React.ReactNode[] = [];
+    let bulletBuffer: string[] = [];
+
+    const flushBullets = (keyPrefix: string) => {
+      if (bulletBuffer.length === 0) return;
+      blocks.push(
+        <ul key={`${keyPrefix}-ul`} className="list-disc pl-5 space-y-1.5 my-2 text-[#F5F5F5]">
+          {bulletBuffer.map((item, idx) => (
+            <li key={idx} className="leading-relaxed">
+              {renderMarkdownInline(item)}
+            </li>
+          ))}
+        </ul>
+      );
+      bulletBuffer = [];
+    };
+
+    lines.forEach((rawLine, idx) => {
+      const line = rawLine.trim();
+      if (!line) {
+        flushBullets(`empty-${idx}`);
+        return;
+      }
+      if (/^[-*•]\s+/.test(line)) {
+        bulletBuffer.push(line.replace(/^[-*•]\s+/, ''));
+        return;
+      }
+      flushBullets(`line-${idx}`);
+      if (/^(?:Source|Sources):/i.test(line)) {
+        blocks.push(
+          <div key={`src-${idx}`} className="mt-2.5 text-[11px] text-[#FFD700] font-medium">
+            {renderMarkdownInline(line)}
+          </div>
+        );
+        return;
+      }
+      blocks.push(
+        <p key={`p-${idx}`} className="leading-relaxed my-1.5">
+          {renderMarkdownInline(line)}
+        </p>
+      );
+    });
+    flushBullets('end');
+    return blocks;
   };
 
   const getStatusBadge = (status: string) => {
@@ -346,8 +417,12 @@ function ChatContent() {
                   )}
 
                   {/* Body Text */}
-                  <div className="text-xs sm:text-sm whitespace-pre-wrap leading-relaxed">
-                    {m.role === 'assistant' ? formatAssistantContent(m.content) : m.content}
+                  <div className="text-xs sm:text-sm leading-relaxed space-y-1">
+                    {m.role === 'assistant' ? (
+                      renderAssistantMarkdown(m.content)
+                    ) : (
+                      <div className="whitespace-pre-wrap">{m.content}</div>
+                    )}
                   </div>
 
                   {/* Reasoning Steps Accordion (Admin view only) */}
@@ -378,47 +453,63 @@ function ChatContent() {
                     </div>
                   )}
 
-                  {/* Evidence Explorer Citation Cards (Visible to all users) */}
+                  {/* Separate Expandable Evidence Explorer Component */}
                   {m.role === 'assistant' && m.citations && m.citations.length > 0 && (
                     <div className="mt-4 border-t border-[#303030] pt-3">
-                      <div className="text-[11px] font-bold text-[#B8B8B8] uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                        <BookOpen className="h-3.5 w-3.5 text-[#FFD700]" />
-                        Evidence Explorer ({m.citations.length} source{m.citations.length > 1 ? 's' : ''})
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleEvidence(m.id)}
+                        className="w-full flex items-center justify-between text-[11px] font-bold text-[#B8B8B8] hover:text-[#FFE44D] uppercase tracking-wider transition"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <BookOpen className="h-3.5 w-3.5 text-[#FFD700]" />
+                          Evidence Explorer ({m.citations.length} source{m.citations.length > 1 ? 's' : ''})
+                        </span>
+                        <span className="flex items-center gap-1 text-[10px] font-medium normal-case text-[#FFD700]">
+                          {expandedEvidence[m.id] ? 'Hide sources' : 'View supporting sources'}
+                          <ChevronRight
+                            className={`h-3.5 w-3.5 transition-transform ${
+                              expandedEvidence[m.id] ? 'rotate-90' : ''
+                            }`}
+                          />
+                        </span>
+                      </button>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {m.citations.map((c, i) => (
-                          <button
-                            type="button"
-                            key={i}
-                            onClick={() => setSelectedCitation(c)}
-                            className="text-left p-2.5 rounded-sm border border-[#303030] bg-[#191919] hover:border-[#FFE44D]/60 transition cursor-pointer flex flex-col justify-between"
-                          >
-                            <div>
-                              <div className="font-semibold text-xs text-[#F5F5F5] truncate">
-                                {c.document_title}
-                              </div>
-                              {c.filename && (
-                                <div className="text-[10px] text-[#858585] truncate">
-                                  {c.filename}
+                      {expandedEvidence[m.id] && (
+                        <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {m.citations.map((c, i) => (
+                            <button
+                              type="button"
+                              key={i}
+                              onClick={() => setSelectedCitation(c)}
+                              className="text-left p-2.5 rounded-sm border border-[#303030] bg-[#191919] hover:border-[#FFE44D]/60 transition cursor-pointer flex flex-col justify-between"
+                            >
+                              <div>
+                                <div className="font-semibold text-xs text-[#F5F5F5] truncate">
+                                  {c.document_title}
                                 </div>
-                              )}
-                              <div className="text-[11px] text-[#FFD700] font-medium mt-0.5">
-                                Page {c.page_number} • {c.section_title || 'General'}
+                                {c.filename && (
+                                  <div className="text-[10px] text-[#858585] truncate">
+                                    {c.filename}
+                                  </div>
+                                )}
+                                <div className="text-[11px] text-[#FFD700] font-medium mt-0.5">
+                                  Page {c.page_number} • {c.section_title || 'General'}
+                                </div>
+                                <p className="text-[11px] text-[#B8B8B8] mt-1 line-clamp-2">
+                                  &ldquo;{c.snippet}&rdquo;
+                                </p>
                               </div>
-                              <p className="text-[11px] text-[#B8B8B8] mt-1 line-clamp-2">
-                                &ldquo;{c.snippet}&rdquo;
-                              </p>
-                            </div>
-                            <div className="text-[10px] text-[#858585] mt-2 flex items-center justify-between">
-                              <span>{c.academic_year || 'Institutional Record'}</span>
-                              <span className="text-[#FFD700] font-medium flex items-center gap-0.5">
-                                Inspect <ExternalLink className="h-2.5 w-2.5" />
-                              </span>
-                            </div>
-                          </button>
-                        ))}
-                      </div>
+                              <div className="text-[10px] text-[#858585] mt-2 flex items-center justify-between">
+                                <span>{c.academic_year || 'Institutional Record'}</span>
+                                <span className="text-[#FFD700] font-medium flex items-center gap-0.5">
+                                  Inspect <ExternalLink className="h-2.5 w-2.5" />
+                                </span>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

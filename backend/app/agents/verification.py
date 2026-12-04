@@ -92,32 +92,34 @@ class VerificationAgent:
         return len(overlap) >= minimum_overlap and overlap_ratio >= 0.3
 
     @classmethod
-    def _claim_segments(cls, answer: str) -> List[str]:
-        segments = []
+    def _claim_segments(cls, answer: str) -> List[Tuple[str, bool]]:
+        segments: List[Tuple[str, bool]] = []
         for raw_line in answer.splitlines():
             stripped = raw_line.strip()
             if not stripped:
                 continue
             if stripped.startswith("#") or re.match(r"^\*\*[A-Za-z][A-Za-z &/-]{1,50}:?\*\*$", stripped):
-                segments.append(stripped)
+                segments.append((stripped, False))
                 continue
+            is_bullet = bool(re.match(r"^\s*(?:[-*+\u2022]\s+|\d+[.)]\s+)", stripped))
             line = re.sub(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)", "", stripped).strip()
             if not line:
                 continue
             line_refs = list(dict.fromkeys(re.findall(r"\[E(\d+)\]", line, re.IGNORECASE)))
             parts = [
-                part.strip() for part in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'])", line) if part.strip()
+                part.strip() for part in re.split(r"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bRs\.)(?<!\bSt\.)(?<!\bMrs\.)(?<!\bProf\.)(?<!\bNo\.)(?<!\bvs\.)(?<=[.!?])\s+(?=[A-Z0-9\"'])", line) if part.strip()
             ]
             # Drop standalone trailing citation-only fragments after attaching them to the line's parts.
             non_ref_parts = [part for part in parts if not re.fullmatch(r"(?:\[E\d+\]\s*)+", part, re.IGNORECASE)]
             if not non_ref_parts:
                 continue
-            for part in non_ref_parts:
+            for idx, part in enumerate(non_ref_parts):
+                segment_is_bullet = is_bullet and idx == 0
                 if line_refs and not re.search(r"\[E\d+\]", part, re.IGNORECASE):
                     suffix = " ".join(f"[E{ref}]" for ref in line_refs)
-                    segments.append(f"{part} {suffix}")
+                    segments.append((f"{part} {suffix}", segment_is_bullet))
                 else:
-                    segments.append(part)
+                    segments.append((part, segment_is_bullet))
         return segments
 
     @classmethod
@@ -292,6 +294,17 @@ class VerificationAgent:
         reasoning = (state.get("reasoning_summary") or "").strip()
         query = state.get("query", "")
 
+        if state.get("answer_status") == "retrieval_error":
+            return {
+                "verification_passed": False,
+                "answer_status": "retrieval_error",
+                "final_answer": state.get("final_answer") or "I encountered a temporary technical issue while searching the knowledge base. Please try again in a moment.",
+                "citations": [],
+                "unsupported_claims": [],
+                "verified_claim_count": 0,
+                "reasoning_steps": state.get("reasoning_steps", []) + ["[VERIFICATION] Preserved retrieval_error status."],
+            }
+
         if not all_evidences:
             step = "[VERIFICATION] No evidence retrieved; answer abstained."
             logger.info("[VERIFICATION] result=abstain reason=no_retrieved_evidence")
@@ -376,10 +389,11 @@ class VerificationAgent:
         verified_lines = []
         used_refs: List[str] = []
         unsupported_claims: List[str] = []
-        for claim in cls._claim_segments(reasoning):
+        for claim, is_bullet in cls._claim_segments(reasoning):
             if claim.startswith("#") or re.match(r"^\*\*[A-Za-z][A-Za-z &/-]{1,50}:?\*\*$", claim):
                 verified_lines.append(claim)
                 continue
+            prefix = "- " if is_bullet else ""
             if any(phrase in claim.casefold() for phrase in cls.ABSENCE_PHRASES):
                 requested_refs = [f"E{ref}" for ref in dict.fromkeys(re.findall(r"\[E(\d+)\]", claim, re.IGNORECASE))]
                 if requested_refs and any(ref not in ref_map for ref in requested_refs):
@@ -394,7 +408,7 @@ class VerificationAgent:
                 if topical:
                     chosen_refs = requested_refs or [str(topical[0].get("evidence_ref"))]
                     clean_claim = re.sub(r"\s*\[E\d+\]", "", claim, flags=re.IGNORECASE).strip()
-                    verified_lines.append(f"- {clean_claim} {' '.join(f'[{ref}]' for ref in chosen_refs)}")
+                    verified_lines.append(f"{prefix}{clean_claim} {' '.join(f'[{ref}]' for ref in chosen_refs)}".strip())
                     used_refs.extend(chosen_refs)
                     continue
 
@@ -413,7 +427,7 @@ class VerificationAgent:
             chosen_refs = requested_refs or [str(supporting[0].get("evidence_ref"))]
             suffix = " ".join(f"[{ref}]" for ref in chosen_refs if ref)
             clean_claim = re.sub(r"\s*\[E\d+\]", "", claim, flags=re.IGNORECASE).strip()
-            verified_lines.append(f"- {clean_claim} {suffix}".strip())
+            verified_lines.append(f"{prefix}{clean_claim} {suffix}".strip())
             used_refs.extend(ref for ref in chosen_refs if ref)
 
         if unsupported_claims:

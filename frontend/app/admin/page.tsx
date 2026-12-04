@@ -187,6 +187,12 @@ export default function AdminDashboardPage() {
 
                 <div className="space-y-3 text-xs">
                   <div className="p-3 rounded-sm bg-[#191919] border border-[#303030] flex items-center justify-between">
+                    <span className="text-[#B8B8B8]">Open Knowledge Gaps (Admin Alerts)</span>
+                    <span className="font-bold text-[#FFD700] px-2 py-0.5 rounded bg-[#FFD700]/15 border border-[#FFD700]/30">
+                      {analytics?.knowledge_gaps?.open_gaps || 0}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-sm bg-[#191919] border border-[#303030] flex items-center justify-between">
                     <span className="text-[#B8B8B8]">Pending Policy Review Items</span>
                     <span className="font-bold text-[#FFD700] px-2 py-0.5 rounded bg-[#FFD700]/15 border border-[#FFD700]/30">
                       {analytics?.policy_governance?.pending_conflicts || 0}
