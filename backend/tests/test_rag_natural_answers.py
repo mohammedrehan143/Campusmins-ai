@@ -88,7 +88,7 @@ def test_simple_factual_questions_produce_concise_natural_answers(db_session):
     assert r_att["verification_passed"] is True
     assert "75%" in r_att["final_answer"]
     assert not r_att["final_answer"].startswith("- ")
-    assert "Source:" in r_att["final_answer"]
+    assert "(Source: Academic Regulations, Page 4)." in r_att["final_answer"]
     assert r_att["citations"][0]["page_number"] == 4
 
     # 2. Simple department HOD

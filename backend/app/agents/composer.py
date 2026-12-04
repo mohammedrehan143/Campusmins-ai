@@ -26,21 +26,20 @@ class ResponseComposerAgent:
             }
 
         if not state.get("verification_passed", True):
-            answer = state.get("final_answer") or "I couldn't find sufficient information in the available college documents to answer this reliably."
+            raw_abstention = state.get("final_answer") or ""
+            default_abstention = "I couldn't find the exact rule in the available college documents. Please check with your department or examination section."
+            if not raw_abstention or raw_abstention.startswith("I couldn't find sufficient information"):
+                answer = default_abstention
+            else:
+                answer = raw_abstention
             if citations:
-                source_lines = []
-                seen = set()
-                for citation in citations:
-                    key = (citation.get("document_title"), citation.get("page_number"))
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    source_lines.append(f"{citation.get('document_title', 'Document')} | Page {citation.get('page_number')}")
-                if source_lines:
-                    answer = f"{answer}\n\nSources:\n" + "\n".join(source_lines)
+                cit = citations[0]
+                title = cit.get("document_title") or "Document"
+                page = cit.get("page_number") or 1
+                answer = f"{answer} (Source: {title}, Page {page})."
             return {
                 "final_answer": answer,
-                "reasoning_steps": state.get("reasoning_steps", []) + ["Composed verified abstention or missing-detail response"],
+                "reasoning_steps": state.get("reasoning_steps", []) + ["Composed concise abstention or missing-detail response"],
             }
 
         answer = (state.get("reasoning_summary") or "").strip()
@@ -55,16 +54,16 @@ class ResponseComposerAgent:
                 return ""
             title = evidence.get("document_title") or "Document"
             page = evidence.get("page_number") or "unknown"
-            return f"({title}, p. {page})"
+            return f"(Source: {title}, Page {page})"
 
         answer = re.sub(r"\s*\[E(\d+)\]", lambda m: (" " + render_reference(m)) if render_reference(m) else "", answer, flags=re.IGNORECASE)
         answer = re.sub(r"[ \t]{2,}", " ", answer).strip()
 
         if not is_multi_source_bulleted and citations:
             cit = citations[0]
-            title = cit.get("filename") or cit.get("document_title") or "Document"
+            title = cit.get("document_title") or cit.get("filename") or "Document"
             page = cit.get("page_number") or 1
-            answer = f"{answer}\n\nSource: {title} | Page {page}"
+            answer = f"{answer} (Source: {title}, Page {page})."
 
         conflicts = state.get("policy_conflicts", [])
         if conflicts:
