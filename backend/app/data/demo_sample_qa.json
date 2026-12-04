@@ -1,0 +1,170 @@
+[
+  {
+    "id": "demo_attendance_minimum",
+    "category": "Attendance",
+    "label": "DEMO DATA",
+    "question": "What is the minimum attendance required to be eligible for examinations?",
+    "sample_answer": "DEMO DATA: Examination attendance eligibility depends on the official academic regulations for your admission batch. Upload or refer to the official Academic Regulations PDF for the exact verified percentage.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_attendance_shortage",
+    "category": "Attendance",
+    "label": "DEMO DATA",
+    "question": "What happens if my attendance is below the required percentage?",
+    "sample_answer": "DEMO DATA: Attendance shortages may restrict examination eligibility depending on the applicable university and autonomous institution rules. Please check official academic circulars for exact conditions.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_attendance_condonation",
+    "category": "Attendance",
+    "label": "DEMO DATA",
+    "question": "Can attendance shortages be condoned?",
+    "sample_answer": "DEMO DATA: Condonation is governed by official institutional circulars and medical or academic documentation requirements. Refer to uploaded official circulars for verified rules.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_attendance_check",
+    "category": "Attendance",
+    "label": "DEMO DATA",
+    "question": "Where can I check my attendance?",
+    "sample_answer": "DEMO DATA: Students typically check attendance records through the institutional student portal or department attendance updates.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_exam_registration",
+    "category": "Examinations",
+    "label": "DEMO DATA",
+    "question": "What is the examination registration process?",
+    "sample_answer": "DEMO DATA: Examination registration is announced via official Examination Section circulars with notified timelines and portal instructions.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_exam_fail",
+    "category": "Examinations",
+    "label": "DEMO DATA",
+    "question": "What happens if I fail a subject?",
+    "sample_answer": "DEMO DATA: Progression, supplementary, and re-registration rules are defined in the official autonomous academic regulations.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_exam_revaluation",
+    "category": "Examinations",
+    "label": "DEMO DATA",
+    "question": "What is the revaluation process?",
+    "sample_answer": "DEMO DATA: Revaluation and photocopy application windows are published in official Examination Section circulars after result announcements.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_exam_timetable",
+    "category": "Examinations",
+    "label": "DEMO DATA",
+    "question": "How can I obtain my examination timetable?",
+    "sample_answer": "DEMO DATA: Official examination timetables are published on the institutional website and department notice boards.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_placements_eligibility",
+    "category": "Placements",
+    "label": "DEMO DATA",
+    "question": "What are the eligibility criteria for campus placements?",
+    "sample_answer": "DEMO DATA: Placement eligibility varies by recruiting company and official Career Development Centre guidelines. Check official placement circulars for verified criteria.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_placements_backlogs",
+    "category": "Placements",
+    "label": "DEMO DATA",
+    "question": "Can students with backlogs participate in placements?",
+    "sample_answer": "DEMO DATA: Backlog eligibility depends on the specific placement drive and official placement policy documents.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_placements_register",
+    "category": "Placements",
+    "label": "DEMO DATA",
+    "question": "How do I register for placement drives?",
+    "sample_answer": "DEMO DATA: Placement drive registrations are coordinated through the Career Development Centre and student placement portal.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_placements_internship",
+    "category": "Placements",
+    "label": "DEMO DATA",
+    "question": "Where can I find internship opportunities?",
+    "sample_answer": "DEMO DATA: Internship notifications and industry opportunities are shared through the Career Development Centre and department coordinators.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_hostel_admission",
+    "category": "Hostel",
+    "label": "DEMO DATA",
+    "question": "What is the hostel admission process?",
+    "sample_answer": "DEMO DATA: Hostel admission procedures and seat availability are managed by the institutional hostel office.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_hostel_rules",
+    "category": "Hostel",
+    "label": "DEMO DATA",
+    "question": "What are the hostel rules?",
+    "sample_answer": "DEMO DATA: Hostel code of conduct and resident rules are published in the official hostel guidelines.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_hostel_apply",
+    "category": "Hostel",
+    "label": "DEMO DATA",
+    "question": "How can I apply for hostel accommodation?",
+    "sample_answer": "DEMO DATA: Students can inquire and apply through the college hostel office during the notified admission window.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_fees_pay",
+    "category": "Fees",
+    "label": "DEMO DATA",
+    "question": "How can I pay my college fees?",
+    "sample_answer": "DEMO DATA: Fee payment modes and portal links are specified in official administrative fee circulars.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_fees_deadline",
+    "category": "Fees",
+    "label": "DEMO DATA",
+    "question": "What happens if I miss the fee payment deadline?",
+    "sample_answer": "DEMO DATA: Late-fee policies and deadline extensions are governed by official administrative circulars.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_fees_details",
+    "category": "Fees",
+    "label": "DEMO DATA",
+    "question": "Where can I find fee details?",
+    "sample_answer": "DEMO DATA: Official fee structures are issued by the college accounts/administrative office and student portal.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_library_borrow",
+    "category": "Library",
+    "label": "DEMO DATA",
+    "question": "How can I borrow books from the library?",
+    "sample_answer": "DEMO DATA: Students can borrow books from the Library & Information Resource Centre using their valid college ID card.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_library_return",
+    "category": "Library",
+    "label": "DEMO DATA",
+    "question": "What is the book return policy?",
+    "sample_answer": "DEMO DATA: Book loan durations and renewal rules are defined in the official library guidelines.",
+    "is_official_policy": false
+  },
+  {
+    "id": "demo_library_late",
+    "category": "Library",
+    "label": "DEMO DATA",
+    "question": "What happens if I return a book late?",
+    "sample_answer": "DEMO DATA: Overdue book policies are specified in the official library rules.",
+    "is_official_policy": false
+  }
+]

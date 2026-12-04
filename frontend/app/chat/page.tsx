@@ -20,6 +20,7 @@ import {
   Info
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { DEMO_QUESTION_CATEGORIES } from '@/lib/demoQuestions';
 import { ChatMessage, Conversation, CitationItem } from '@/types';
 
 function ChatContent() {
@@ -34,6 +35,8 @@ function ChatContent() {
   const [selectedCitation, setSelectedCitation] = useState<CitationItem | null>(null);
   const [expandedReasoning, setExpandedReasoning] = useState<Record<string, boolean>>({});
   const [expandedEvidence, setExpandedEvidence] = useState<Record<string, boolean>>({});
+  const [activeDemoCat, setActiveDemoCat] = useState<string>(DEMO_QUESTION_CATEGORIES[0].id);
+  const [showTryAsking, setShowTryAsking] = useState<boolean>(false);
   const [userRole, setUserRole] = useState<'student' | 'faculty' | 'department_admin' | 'super_admin'>('student');
   const isAdminMode = userRole === 'department_admin' || userRole === 'super_admin';
 
@@ -371,14 +374,62 @@ function ChatContent() {
         {/* Messages Stream */}
         <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-6">
           {messages.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto p-6">
+            <div className="min-h-full flex flex-col items-center justify-center text-center max-w-2xl mx-auto p-4 sm:p-6">
               <div className="h-12 w-12 rounded-sm bg-[#FFD700]/15 border border-[#FFD700]/40 text-[#FFD700] flex items-center justify-center mb-4">
                 <Sparkles className="h-6 w-6" />
               </div>
               <h2 className="text-lg font-bold text-[#F5F5F5]">Ask CampusMind AI</h2>
-              <p className="mt-1.5 text-xs text-[#B8B8B8] leading-relaxed">
-                Ask about BMSIT&amp;M attendance, CIE/SEE exams, placements, NSS/NCMC, or circulars. Click any citation card to inspect exact PDF provenance.
+              <p className="mt-1.5 text-xs text-[#B8B8B8] leading-relaxed max-w-md">
+                Ask about BMSIT&amp;M attendance, examinations, placements, hostel, fees, or library rules.
               </p>
+
+              {/* Try asking suggested questions */}
+              <div className="mt-6 w-full text-left bg-[#111111] border border-[#303030] rounded-sm p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#FFD700]">
+                    Try asking
+                  </span>
+                  <span className="text-[11px] text-[#858585]">Click any question to send</span>
+                </div>
+
+                {/* Category Tabs */}
+                <div className="flex flex-wrap gap-1.5">
+                  {DEMO_QUESTION_CATEGORIES.map((cat) => (
+                    <button
+                      type="button"
+                      key={cat.id}
+                      onClick={() => setActiveDemoCat(cat.id)}
+                      className={`px-2.5 py-1 rounded-sm text-[11px] font-semibold transition ${
+                        activeDemoCat === cat.id
+                          ? 'bg-[#FFD700] text-[#000000]'
+                          : 'bg-[#191919] border border-[#303030] text-[#B8B8B8] hover:border-[#FFE44D]/60 hover:text-[#FFE44D]'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Clickable Question Chips */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  {(DEMO_QUESTION_CATEGORIES.find((c) => c.id === activeDemoCat) || DEMO_QUESTION_CATEGORIES[0]).questions.map(
+                    (q) => (
+                      <button
+                        type="button"
+                        key={q}
+                        disabled={isLoading}
+                        onClick={() => {
+                          setInputMessage(q);
+                          handleSendMessage(q);
+                        }}
+                        className="text-left p-2.5 rounded-sm bg-[#191919] border border-[#303030] hover:border-[#FFE44D]/60 hover:text-[#FFE44D] text-xs text-[#F5F5F5] transition disabled:opacity-50"
+                      >
+                        {q}
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
             </div>
           ) : (
             messages.map((m) => (
@@ -532,7 +583,61 @@ function ChatContent() {
         </div>
 
         {/* Input Bar */}
-        <div className="p-3 sm:p-4 bg-[#0B0B0B] border-t border-[#303030]">
+        <div className="p-3 sm:p-4 bg-[#0B0B0B] border-t border-[#303030] space-y-2">
+          {messages.length > 0 && (
+            <div className="max-w-4xl mx-auto">
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setShowTryAsking((prev) => !prev)}
+                  className="text-[11px] font-semibold text-[#FFD700] hover:text-[#FFE44D] inline-flex items-center gap-1 transition"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  <span>{showTryAsking ? 'Hide suggested questions' : 'Try asking'}</span>
+                </button>
+              </div>
+
+              {showTryAsking && (
+                <div className="mt-2 p-3 rounded-sm bg-[#111111] border border-[#303030] space-y-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {DEMO_QUESTION_CATEGORIES.map((cat) => (
+                      <button
+                        type="button"
+                        key={cat.id}
+                        onClick={() => setActiveDemoCat(cat.id)}
+                        className={`px-2 py-0.5 rounded-sm text-[11px] font-semibold transition ${
+                          activeDemoCat === cat.id
+                            ? 'bg-[#FFD700] text-[#000000]'
+                            : 'bg-[#191919] border border-[#303030] text-[#B8B8B8] hover:text-[#FFE44D]'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(DEMO_QUESTION_CATEGORIES.find((c) => c.id === activeDemoCat) || DEMO_QUESTION_CATEGORIES[0]).questions.map(
+                      (q) => (
+                        <button
+                          type="button"
+                          key={q}
+                          disabled={isLoading}
+                          onClick={() => {
+                            setShowTryAsking(false);
+                            setInputMessage(q);
+                            handleSendMessage(q);
+                          }}
+                          className="text-left px-2.5 py-1.5 rounded-sm bg-[#191919] border border-[#303030] hover:border-[#FFE44D]/60 hover:text-[#FFE44D] text-[11px] text-[#F5F5F5] transition disabled:opacity-50"
+                        >
+                          {q}
+                        </button>
+                      )
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();

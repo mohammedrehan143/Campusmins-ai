@@ -23,6 +23,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { DEMO_QUESTION_CATEGORIES } from '@/lib/demoQuestions';
 import { CollegeDocument, PolicyConflict } from '@/types';
 
 interface KnowledgeCategorySummary {
@@ -40,6 +41,7 @@ export default function StudentCommandCentre() {
   const [categories, setCategories] = useState<KnowledgeCategorySummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [activeDemoCategory, setActiveDemoCategory] = useState<string>(DEMO_QUESTION_CATEGORIES[0].id);
 
   // Left-to-right typing animation state
   const fullHeadline = 'Accurate, evidence-grounded answers across all college documents.';
@@ -124,13 +126,6 @@ export default function StudentCommandCentre() {
     ['departments', 'faculty', 'library', 'hostel', 'transport', 'scholarships', 'clubs_activities', 'college_profile', 'contact_info'].includes(d.document_category)
   );
   const recentDocs = documents.slice(0, 6);
-
-  const quickPrompts = [
-    'What is the minimum attendance requirement for semester exams?',
-    'Am I eligible for placements with 1 active backlog?',
-    'How do supplementary lab exam rules work?',
-    'Summarize the recently uploaded circulars',
-  ];
 
   const typedHeadline = fullHeadline.slice(0, typedHeadlineLen);
   const isHeadlineDone = typedHeadlineLen >= fullHeadline.length;
@@ -279,16 +274,41 @@ export default function StudentCommandCentre() {
             </div>
           </form>
 
-          <div className="flex flex-wrap gap-2">
-            {quickPrompts.map((prompt) => (
-              <Link
-                key={prompt}
-                href={`/chat?q=${encodeURIComponent(prompt)}`}
-                className="text-xs px-3 py-1.5 rounded-sm bg-[#111111] border border-[#303030] text-[#B8B8B8] hover:text-[#FFE44D] hover:border-[#FFE44D]/60 transition"
-              >
-                {prompt}
-              </Link>
-            ))}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#FFD700]">
+                Try asking
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {DEMO_QUESTION_CATEGORIES.map((cat) => (
+                  <button
+                    type="button"
+                    key={cat.id}
+                    onClick={() => setActiveDemoCategory(cat.id)}
+                    className={`px-2.5 py-1 rounded-sm text-[11px] font-semibold transition ${
+                      activeDemoCategory === cat.id
+                        ? 'bg-[#FFD700] text-[#000000]'
+                        : 'bg-[#111111] border border-[#303030] text-[#B8B8B8] hover:border-[#FFE44D]/60 hover:text-[#FFE44D]'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(DEMO_QUESTION_CATEGORIES.find((c) => c.id === activeDemoCategory) || DEMO_QUESTION_CATEGORIES[0]).questions.map(
+                (prompt) => (
+                  <Link
+                    key={prompt}
+                    href={`/chat?q=${encodeURIComponent(prompt)}`}
+                    className="text-xs px-3 py-1.5 rounded-sm bg-[#111111] border border-[#303030] text-[#B8B8B8] hover:text-[#FFE44D] hover:border-[#FFE44D]/60 transition"
+                  >
+                    {prompt}
+                  </Link>
+                )
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
