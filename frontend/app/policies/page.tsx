@@ -128,45 +128,45 @@ export default function PolicyComparisonPage() {
   const modifiedRules = comparisonResult?.modified_rules || [];
 
   return (
-    <div className="flex-1 bg-[#0B1120] text-slate-100">
+    <div className="flex-1 bg-[#050505] text-[#F5F5F5]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-8">
         {/* Page Header */}
-        <div className="pb-6 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="pb-6 border-b border-[#303030] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-300 mb-1">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#D6B65A] mb-1">
               <Sparkles className="h-3.5 w-3.5" />
               <span>Policy Comparison</span>
             </div>
-            <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-              <Scale className="h-6 w-6 text-sky-400" />
+            <h1 className="text-2xl font-bold text-[#F5F5F5] tracking-tight flex items-center gap-2">
+              <Scale className="h-6 w-6 text-[#D6B65A]" />
               Policy Intelligence &amp; Circular Diff
             </h1>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1">
+            <p className="text-xs sm:text-sm text-[#B8B8B8] mt-1">
               Compare two BMSIT&amp;M documents side-by-side to uncover added, removed, and modified rules, changed dates or percentages, practical impacts, and exact source citations.
             </p>
           </div>
         </div>
 
         {/* Comparison Engine Controls */}
-        <div className="p-6 rounded-sm bg-[#111827] border border-slate-800 space-y-4">
-          <h2 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
-            <GitCompare className="h-4 w-4 text-sky-400" />
+        <div className="p-6 rounded-sm bg-[#111111] border border-[#303030] space-y-4">
+          <h2 className="text-xs font-bold text-[#B8B8B8] uppercase tracking-wider flex items-center gap-2">
+            <GitCompare className="h-4 w-4 text-[#D6B65A]" />
             Select or Upload Two Documents to Compare
           </h2>
 
           {loading ? (
-            <div className="py-6 flex items-center gap-2 text-xs text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+            <div className="py-6 flex items-center gap-2 text-xs text-[#B8B8B8]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#D6B65A]" />
               <span>Loading institutional documents...</span>
             </div>
           ) : (
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-4 rounded-sm bg-slate-900/70 border border-slate-800 space-y-2">
+                <div className="p-4 rounded-sm bg-[#191919] border border-[#303030] space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-200">Document A (Baseline / Older)</label>
+                    <label className="text-xs font-semibold text-[#F5F5F5]">Document A (Baseline / Older)</label>
                     {canUpload && (
-                      <label className="text-[11px] text-sky-400 hover:text-sky-300 cursor-pointer inline-flex items-center gap-1">
+                      <label className="text-[11px] text-[#D6B65A] hover:text-[#E8CA75] cursor-pointer inline-flex items-center gap-1 transition">
                         <Upload className="h-3 w-3" />
                         <span>{uploadingSlot === 'A' ? 'Uploading...' : 'Upload PDF'}</span>
                         <input
@@ -181,7 +181,7 @@ export default function PolicyComparisonPage() {
                   <select
                     value={docAId}
                     onChange={(e) => setDocAId(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-sm border border-slate-700 text-xs text-slate-100 focus:ring-2 focus:ring-sky-500 bg-[#0B1120]"
+                    className="w-full px-3 py-2.5 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] focus:outline-none bg-[#050505]"
                   >
                     {documents.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -191,11 +191,11 @@ export default function PolicyComparisonPage() {
                   </select>
                 </div>
 
-                <div className="p-4 rounded-sm bg-slate-900/70 border border-slate-800 space-y-2">
+                <div className="p-4 rounded-sm bg-[#191919] border border-[#303030] space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-200">Document B (Comparison / Newer)</label>
+                    <label className="text-xs font-semibold text-[#F5F5F5]">Document B (Comparison / Newer)</label>
                     {canUpload && (
-                      <label className="text-[11px] text-sky-400 hover:text-sky-300 cursor-pointer inline-flex items-center gap-1">
+                      <label className="text-[11px] text-[#D6B65A] hover:text-[#E8CA75] cursor-pointer inline-flex items-center gap-1 transition">
                         <Upload className="h-3 w-3" />
                         <span>{uploadingSlot === 'B' ? 'Uploading...' : 'Upload PDF'}</span>
                         <input
@@ -210,7 +210,7 @@ export default function PolicyComparisonPage() {
                   <select
                     value={docBId}
                     onChange={(e) => setDocBId(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-sm border border-slate-700 text-xs text-slate-100 focus:ring-2 focus:ring-sky-500 bg-[#0B1120]"
+                    className="w-full px-3 py-2.5 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] focus:outline-none bg-[#050505]"
                   >
                     {documents.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -227,12 +227,12 @@ export default function PolicyComparisonPage() {
                   value={topicFocus}
                   onChange={(e) => setTopicFocus(e.target.value)}
                   placeholder="Optional focus (e.g., attendance %, backlog eligibility, exam fees, deadlines)..."
-                  className="flex-1 px-3.5 py-2 rounded-sm bg-[#0B1120] border border-slate-700 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  className="flex-1 px-3.5 py-2 rounded-sm bg-[#191919] border border-[#303030] text-xs text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A]"
                 />
                 <button
                   onClick={handleCompare}
                   disabled={isComparing || !docAId || !docBId || docAId === docBId}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-sm bg-sky-600 text-white font-semibold text-xs hover:bg-sky-500 disabled:opacity-50 transition shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-sm bg-[#D6B65A] text-[#050505] font-semibold text-xs hover:bg-[#E8CA75] disabled:opacity-50 transition shrink-0"
                 >
                   {isComparing ? (
                     <>
@@ -259,25 +259,25 @@ export default function PolicyComparisonPage() {
 
           {/* Side-by-Side Comparison Results */}
           {comparisonResult && (
-            <div className="mt-6 pt-6 border-t border-slate-800 space-y-6">
+            <div className="mt-6 pt-6 border-t border-[#303030] space-y-6">
               {/* Summary & Newer Document Banner */}
-              <div className="p-4 rounded-sm bg-slate-900/90 border border-slate-800 space-y-2">
+              <div className="p-4 rounded-sm bg-[#191919] border border-[#303030] space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     {comparisonResult.has_conflicts ? (
-                      <AlertTriangle className="h-4 w-4 text-amber-400" />
+                      <AlertTriangle className="h-4 w-4 text-[#D6B65A]" />
                     ) : (
                       <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                     )}
-                    <span className="text-sm font-bold text-white">
+                    <span className="text-sm font-bold text-[#F5F5F5]">
                       {comparisonResult.document_a_title} vs. {comparisonResult.document_b_title}
                     </span>
                   </div>
                   <span
                     className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
                       comparisonResult.newer_document === 'undetermined'
-                        ? 'bg-slate-800 text-slate-300 border-slate-700'
-                        : 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                        ? 'bg-[#111111] text-[#B8B8B8] border-[#303030]'
+                        : 'bg-[#D6B65A]/15 text-[#D6B65A] border-[#D6B65A]/40'
                     }`}
                   >
                     {comparisonResult.newer_document === 'document_a'
@@ -289,9 +289,9 @@ export default function PolicyComparisonPage() {
                       : 'Newer Policy: Undetermined'}
                   </span>
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">{comparisonResult.summary}</p>
+                <p className="text-xs text-[#B8B8B8] leading-relaxed">{comparisonResult.summary}</p>
                 {comparisonResult.newer_document_reason && (
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-[#858585]">
                     Timeline basis: {comparisonResult.newer_document_reason}
                   </p>
                 )}
@@ -303,40 +303,40 @@ export default function PolicyComparisonPage() {
                   <div className="text-[11px] text-emerald-300 font-semibold flex items-center gap-1.5">
                     <PlusCircle className="h-3.5 w-3.5" /> Added Rules
                   </div>
-                  <div className="text-xl font-bold text-white mt-1">{addedRules.length}</div>
+                  <div className="text-xl font-bold text-[#F5F5F5] mt-1">{addedRules.length}</div>
                 </div>
-                <div className="p-3.5 rounded-sm bg-amber-500/10 border border-amber-500/25">
-                  <div className="text-[11px] text-amber-300 font-semibold flex items-center gap-1.5">
+                <div className="p-3.5 rounded-sm bg-[#D6B65A]/10 border border-[#D6B65A]/30">
+                  <div className="text-[11px] text-[#D6B65A] font-semibold flex items-center gap-1.5">
                     <RefreshCw className="h-3.5 w-3.5" /> Modified Rules
                   </div>
-                  <div className="text-xl font-bold text-white mt-1">{modifiedRules.length}</div>
+                  <div className="text-xl font-bold text-[#F5F5F5] mt-1">{modifiedRules.length}</div>
                 </div>
                 <div className="p-3.5 rounded-sm bg-rose-500/10 border border-rose-500/25">
                   <div className="text-[11px] text-rose-300 font-semibold flex items-center gap-1.5">
                     <MinusCircle className="h-3.5 w-3.5" /> Removed Rules
                   </div>
-                  <div className="text-xl font-bold text-white mt-1">{removedRules.length}</div>
+                  <div className="text-xl font-bold text-[#F5F5F5] mt-1">{removedRules.length}</div>
                 </div>
               </div>
 
               {/* Structured Side-by-Side Diff Cards */}
               {addedRules.length + removedRules.length + modifiedRules.length === 0 ? (
-                <div className="p-5 rounded-sm bg-slate-900/60 border border-slate-800 text-xs text-slate-400">
+                <div className="p-5 rounded-sm bg-[#191919] border border-[#303030] text-xs text-[#858585]">
                   No concrete rule additions, removals, or modifications were detected across the indexed text of these two documents.
                 </div>
               ) : (
                 <div className="space-y-3">
                   {[...modifiedRules, ...addedRules, ...removedRules].map((item: PolicyChangeItem, idx: number) => (
-                    <div key={idx} className="p-4 rounded-sm bg-slate-900/80 border border-slate-800 space-y-3">
+                    <div key={idx} className="p-4 rounded-sm bg-[#191919] border border-[#303030] space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-white">{item.topic}</span>
+                        <span className="text-xs font-bold text-[#F5F5F5]">{item.topic}</span>
                         <span
                           className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${
                             item.change_type === 'added'
                               ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                               : item.change_type === 'removed'
                               ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                              : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                              : 'bg-[#D6B65A]/15 text-[#D6B65A] border-[#D6B65A]/40'
                           }`}
                         >
                           {item.change_type}
@@ -344,41 +344,41 @@ export default function PolicyComparisonPage() {
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                        <div className="p-3 rounded-sm bg-[#0B1120] border border-slate-800">
-                          <div className="text-[10px] font-semibold text-slate-500 uppercase mb-1">
+                        <div className="p-3 rounded-sm bg-[#111111] border border-[#303030]">
+                          <div className="text-[10px] font-semibold text-[#858585] uppercase mb-1">
                             {comparisonResult.document_a_title}
                           </div>
-                          <div className="text-slate-200 font-medium">
-                            {item.document_a_value || <span className="text-slate-500 italic">Not present</span>}
+                          <div className="text-[#F5F5F5] font-medium">
+                            {item.document_a_value || <span className="text-[#858585] italic">Not present</span>}
                           </div>
                           {item.doc_a_citation && (
-                            <div className="mt-2 pt-2 border-t border-slate-800/80 text-[11px] text-slate-400">
-                              <span className="text-sky-400 font-semibold">Page {item.doc_a_citation.page_number}</span>
+                            <div className="mt-2 pt-2 border-t border-[#303030] text-[11px] text-[#B8B8B8]">
+                              <span className="text-[#D6B65A] font-semibold">Page {item.doc_a_citation.page_number}</span>
                               {item.doc_a_citation.filename && ` • ${item.doc_a_citation.filename}`}
-                              <p className="mt-1 line-clamp-2 text-slate-500">&ldquo;{item.doc_a_citation.snippet}&rdquo;</p>
+                              <p className="mt-1 line-clamp-2 text-[#858585]">&ldquo;{item.doc_a_citation.snippet}&rdquo;</p>
                             </div>
                           )}
                         </div>
 
-                        <div className="p-3 rounded-sm bg-[#0B1120] border border-slate-800">
-                          <div className="text-[10px] font-semibold text-slate-500 uppercase mb-1">
+                        <div className="p-3 rounded-sm bg-[#111111] border border-[#303030]">
+                          <div className="text-[10px] font-semibold text-[#858585] uppercase mb-1">
                             {comparisonResult.document_b_title}
                           </div>
-                          <div className="text-slate-200 font-medium">
-                            {item.document_b_value || <span className="text-slate-500 italic">Not present</span>}
+                          <div className="text-[#F5F5F5] font-medium">
+                            {item.document_b_value || <span className="text-[#858585] italic">Not present</span>}
                           </div>
                           {item.doc_b_citation && (
-                            <div className="mt-2 pt-2 border-t border-slate-800/80 text-[11px] text-slate-400">
-                              <span className="text-sky-400 font-semibold">Page {item.doc_b_citation.page_number}</span>
+                            <div className="mt-2 pt-2 border-t border-[#303030] text-[11px] text-[#B8B8B8]">
+                              <span className="text-[#D6B65A] font-semibold">Page {item.doc_b_citation.page_number}</span>
                               {item.doc_b_citation.filename && ` • ${item.doc_b_citation.filename}`}
-                              <p className="mt-1 line-clamp-2 text-slate-500">&ldquo;{item.doc_b_citation.snippet}&rdquo;</p>
+                              <p className="mt-1 line-clamp-2 text-[#858585]">&ldquo;{item.doc_b_citation.snippet}&rdquo;</p>
                             </div>
                           )}
                         </div>
                       </div>
 
-                      <div className="text-xs text-slate-300 bg-slate-800/50 rounded-sm px-3 py-2 border border-slate-700/60">
-                        <span className="font-semibold text-sky-300">Practical Impact: </span>
+                      <div className="text-xs text-[#B8B8B8] bg-[#111111] rounded-sm px-3 py-2 border border-[#303030]">
+                        <span className="font-semibold text-[#D6B65A]">Practical Impact: </span>
                         {item.practical_impact}
                       </div>
                     </div>
@@ -392,15 +392,15 @@ export default function PolicyComparisonPage() {
         {/* Detected Conflicts Resolution Log */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-white flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-amber-400" />
+            <h2 className="text-base font-bold text-[#F5F5F5] flex items-center gap-2">
+              <ShieldAlert className="h-5 w-5 text-[#D6B65A]" />
               Institutional Conflict &amp; Supersession Log
             </h2>
-            <span className="text-xs text-slate-400 font-medium">{conflicts.length} Recorded</span>
+            <span className="text-xs text-[#858585] font-medium">{conflicts.length} Recorded</span>
           </div>
 
           {conflicts.length === 0 ? (
-            <div className="p-8 rounded-sm bg-[#111827] border border-slate-800 text-center text-slate-400 text-sm">
+            <div className="p-8 rounded-sm bg-[#111111] border border-[#303030] text-center text-[#858585] text-sm">
               No policy conflicts detected across active documents.
             </div>
           ) : (
@@ -408,39 +408,39 @@ export default function PolicyComparisonPage() {
               {conflicts.map((cf) => (
                 <div
                   key={cf.id}
-                  className="p-5 rounded-sm bg-[#111827] border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="p-5 rounded-sm bg-[#111111] border border-[#303030] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="space-y-1.5 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
                           cf.review_status === 'pending'
-                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                            ? 'bg-[#D6B65A]/15 text-[#D6B65A] border-[#D6B65A]/40'
                             : cf.review_status === 'confirmed_superseded'
-                            ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                            ? 'bg-[#D6B65A]/20 text-[#E8CA75] border-[#D6B65A]/50'
                             : cf.review_status === 'resolved'
                             ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                            : 'bg-slate-800 text-slate-400 border-slate-700'
+                            : 'bg-[#191919] text-[#858585] border-[#303030]'
                         }`}
                       >
                         {cf.review_status.replace('_', ' ').toUpperCase()}
                       </span>
-                      <span className="text-xs font-semibold text-slate-400">
+                      <span className="text-xs font-semibold text-[#B8B8B8]">
                         Confidence: {(cf.confidence * 100).toFixed(0)}%
                       </span>
-                      <span className="text-[11px] text-slate-500 flex items-center gap-1">
+                      <span className="text-[11px] text-[#858585] flex items-center gap-1">
                         <Clock className="h-3 w-3" /> {new Date(cf.created_at).toLocaleDateString()}
                       </span>
                     </div>
 
-                    <p className="text-xs sm:text-sm text-slate-100 font-medium leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[#F5F5F5] font-medium leading-relaxed">
                       {cf.description}
                     </p>
 
-                    <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                      <span className="font-semibold text-slate-300">{cf.doc_a_title}</span>
+                    <div className="flex items-center gap-2 text-[11px] text-[#858585]">
+                      <span className="font-semibold text-[#B8B8B8]">{cf.doc_a_title}</span>
                       <span>vs.</span>
-                      <span className="font-semibold text-slate-300">{cf.doc_b_title}</span>
+                      <span className="font-semibold text-[#B8B8B8]">{cf.doc_b_title}</span>
                     </div>
                   </div>
 
@@ -448,13 +448,13 @@ export default function PolicyComparisonPage() {
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={() => handleUpdateStatus(cf.id, 'confirmed_superseded')}
-                        className="px-3 py-1.5 rounded-sm bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 border border-sky-500/30 text-xs font-semibold transition flex items-center gap-1"
+                        className="px-3 py-1.5 rounded-sm bg-[#D6B65A] text-[#050505] hover:bg-[#E8CA75] text-xs font-semibold transition flex items-center gap-1"
                       >
                         <Check className="h-3.5 w-3.5" /> Confirm Supersession
                       </button>
                       <button
                         onClick={() => handleUpdateStatus(cf.id, 'dismissed')}
-                        className="px-3 py-1.5 rounded-sm bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs font-semibold transition flex items-center gap-1"
+                        className="px-3 py-1.5 rounded-sm bg-[#191919] border border-[#303030] text-[#B8B8B8] hover:border-[#E8CA75]/60 hover:text-[#F5F5F5] text-xs font-semibold transition flex items-center gap-1"
                       >
                         <X className="h-3.5 w-3.5" /> Dismiss
                       </button>

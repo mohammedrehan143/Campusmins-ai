@@ -3,18 +3,21 @@
 @tailwind utilities;
 
 :root {
-  --bg-canvas: #0B1120;
-  --bg-surface: #111827;
-  --bg-elevated: #1E293B;
-  --border-subtle: #1E293B;
-  --accent-primary: #38BDF8;
-  --accent-indigo: #6366F1;
-  --accent-emerald: #10B981;
+  --bg-main: #050505;
+  --bg-secondary: #0B0B0B;
+  --bg-card: #111111;
+  --bg-elevated: #191919;
+  --text-primary: #F5F5F5;
+  --text-secondary: #B8B8B8;
+  --text-muted: #858585;
+  --border-color: #303030;
+  --accent-gold: #D6B65A;
+  --accent-gold-hover: #E8CA75;
 }
 
 @layer base {
   body {
-    @apply bg-[#0B1120] text-slate-100 antialiased font-sans;
+    @apply bg-[#050505] text-[#F5F5F5] antialiased font-sans;
   }
 }
 
@@ -28,10 +31,10 @@
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #303030;
   border-radius: 9999px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #D6B65A;
 }

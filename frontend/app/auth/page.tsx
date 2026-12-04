@@ -68,27 +68,27 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-[85vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-[#0B1120]">
-      <div className="max-w-md w-full space-y-6 bg-[#111827] p-8 rounded-sm border border-slate-800">
+    <div className="min-h-[85vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-[#050505]">
+      <div className="max-w-md w-full space-y-6 bg-[#111111] p-8 rounded-sm border border-[#303030]">
         <div className="text-center">
-          <div className="mx-auto h-11 w-11 rounded-sm bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+          <div className="mx-auto h-11 w-11 rounded-sm bg-[#D6B65A]/15 border border-[#D6B65A]/40 flex items-center justify-center text-[#D6B65A]">
             <GraduationCap className="h-6 w-6" />
           </div>
-          <h2 className="mt-4 text-xl font-bold text-white tracking-tight">
+          <h2 className="mt-4 text-xl font-bold text-[#F5F5F5] tracking-tight">
             {mode === 'login' ? 'Sign in to CampusMind' : 'Create your CampusMind account'}
           </h2>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-[#B8B8B8]">
             Access BMSIT&amp;M circulars, regulations, and policy tools
           </p>
         </div>
 
         {/* Tab switch */}
-        <div className="flex rounded-sm bg-[#0B1120] p-1 border border-slate-800">
+        <div className="flex rounded-sm bg-[#0B0B0B] p-1 border border-[#303030]">
           <button
             type="button"
             onClick={() => { setMode('login'); setError(null); }}
             className={`flex-1 py-2 text-xs font-semibold rounded-sm transition-colors ${
-              mode === 'login' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+              mode === 'login' ? 'bg-[#D6B65A] text-[#050505]' : 'text-[#B8B8B8] hover:text-[#E8CA75]'
             }`}
           >
             Sign In
@@ -97,7 +97,7 @@ export default function AuthPage() {
             type="button"
             onClick={() => { setMode('register'); setError(null); }}
             className={`flex-1 py-2 text-xs font-semibold rounded-sm transition-colors ${
-              mode === 'register' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+              mode === 'register' ? 'bg-[#D6B65A] text-[#050505]' : 'text-[#B8B8B8] hover:text-[#E8CA75]'
             }`}
           >
             Register
@@ -121,58 +121,58 @@ export default function AuthPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Full Name</label>
+              <label className="block text-xs font-semibold text-[#B8B8B8] mb-1">Full Name</label>
               <div className="relative">
-                <User className="h-4 w-4 text-slate-500 absolute left-3 top-2.5" />
+                <User className="h-4 w-4 text-[#858585] absolute left-3 top-2.5" />
                 <input
                   type="text"
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="e.g. Ananya Rao"
-                  className="w-full pl-9 pr-3 py-2 text-sm bg-[#0B1120] text-slate-100 placeholder-slate-500 border border-slate-700 rounded-sm focus:ring-1 focus:ring-sky-500 focus:border-sky-500 focus:outline-none"
+                  className="w-full pl-9 pr-3 py-2 text-sm bg-[#191919] text-[#F5F5F5] placeholder-[#858585] border border-[#303030] rounded-sm focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] focus:outline-none"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">College Email</label>
+            <label className="block text-xs font-semibold text-[#B8B8B8] mb-1">College Email</label>
             <div className="relative">
-              <Mail className="h-4 w-4 text-slate-500 absolute left-3 top-2.5" />
+              <Mail className="h-4 w-4 text-[#858585] absolute left-3 top-2.5" />
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@bmsit.in"
-                className="w-full pl-9 pr-3 py-2 text-sm bg-[#0B1120] text-slate-100 placeholder-slate-500 border border-slate-700 rounded-sm focus:ring-1 focus:ring-sky-500 focus:border-sky-500 focus:outline-none"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-[#191919] text-[#F5F5F5] placeholder-[#858585] border border-[#303030] rounded-sm focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Password</label>
+            <label className="block text-xs font-semibold text-[#B8B8B8] mb-1">Password</label>
             <div className="relative">
-              <Lock className="h-4 w-4 text-slate-500 absolute left-3 top-2.5" />
+              <Lock className="h-4 w-4 text-[#858585] absolute left-3 top-2.5" />
               <input
                 type="password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password"
-                className="w-full pl-9 pr-3 py-2 text-sm bg-[#0B1120] text-slate-100 placeholder-slate-500 border border-slate-700 rounded-sm focus:ring-1 focus:ring-sky-500 focus:border-sky-500 focus:outline-none"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-[#191919] text-[#F5F5F5] placeholder-[#858585] border border-[#303030] rounded-sm focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] focus:outline-none"
               />
             </div>
           </div>
 
           {mode === 'register' && (
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Role</label>
+              <label className="block text-xs font-semibold text-[#B8B8B8] mb-1">Role</label>
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value as any)}
-                className="w-full px-3 py-2 text-sm bg-[#0B1120] text-slate-100 border border-slate-700 rounded-sm focus:ring-1 focus:ring-sky-500 focus:border-sky-500 focus:outline-none"
+                className="w-full px-3 py-2 text-sm bg-[#191919] text-[#F5F5F5] border border-[#303030] rounded-sm focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] focus:outline-none"
               >
                 <option value="student">Student</option>
                 <option value="faculty">Faculty</option>
@@ -185,10 +185,10 @@ export default function AuthPage() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-2.5 px-4 rounded-sm bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+            className="w-full py-2.5 px-4 rounded-sm bg-[#D6B65A] hover:bg-[#E8CA75] text-[#050505] font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
           >
             {isLoading ? (
-              <span className="inline-block h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <span className="inline-block h-4 w-4 border-2 border-[#050505] border-t-transparent rounded-full animate-spin" />
             ) : (
               <>
                 {mode === 'login' ? 'Sign In' : 'Create Account'}
@@ -199,36 +199,36 @@ export default function AuthPage() {
         </form>
 
         {/* Quick Demo Access */}
-        <div className="pt-4 border-t border-slate-800">
-          <div className="text-xs font-semibold text-slate-400 mb-2">
+        <div className="pt-4 border-t border-[#303030]">
+          <div className="text-xs font-semibold text-[#858585] mb-2">
             Quick Demo Access
           </div>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => handleQuickDemo('student')}
-              className="px-2.5 py-1.5 rounded-sm border border-slate-800 bg-[#0B1120] hover:bg-slate-800 text-xs font-medium text-slate-300 text-left transition-colors"
+              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#191919] hover:border-[#E8CA75]/60 hover:text-[#E8CA75] text-xs font-medium text-[#B8B8B8] text-left transition-colors"
             >
               Student
             </button>
             <button
               type="button"
               onClick={() => handleQuickDemo('faculty')}
-              className="px-2.5 py-1.5 rounded-sm border border-slate-800 bg-[#0B1120] hover:bg-slate-800 text-xs font-medium text-slate-300 text-left transition-colors"
+              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#191919] hover:border-[#E8CA75]/60 hover:text-[#E8CA75] text-xs font-medium text-[#B8B8B8] text-left transition-colors"
             >
               Faculty
             </button>
             <button
               type="button"
               onClick={() => handleQuickDemo('department_admin')}
-              className="px-2.5 py-1.5 rounded-sm border border-slate-800 bg-[#0B1120] hover:bg-slate-800 text-xs font-medium text-slate-300 text-left transition-colors"
+              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#191919] hover:border-[#E8CA75]/60 hover:text-[#E8CA75] text-xs font-medium text-[#B8B8B8] text-left transition-colors"
             >
               Dept Admin
             </button>
             <button
               type="button"
               onClick={() => handleQuickDemo('super_admin')}
-              className="px-2.5 py-1.5 rounded-sm border border-slate-800 bg-[#0B1120] hover:bg-slate-800 text-xs font-medium text-slate-300 text-left transition-colors"
+              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#191919] hover:border-[#E8CA75]/60 hover:text-[#E8CA75] text-xs font-medium text-[#B8B8B8] text-left transition-colors"
             >
               Super Admin
             </button>

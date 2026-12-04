@@ -578,33 +578,33 @@ export default function DocumentsPage() {
     switch (item.stage) {
       case 'pending':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#191919] text-[#B8B8B8] border border-[#303030]">
             <Clock className="h-2.5 w-2.5" /> Pending
           </span>
         );
       case 'uploading':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#D6B65A]/15 text-[#D6B65A] border border-[#D6B65A]/30">
             <Loader2 className="h-2.5 w-2.5 animate-spin" /> Uploading
           </span>
         );
       case 'processing': {
         const subLabel = item.detailStage ? DETAIL_STAGE_LABELS[item.detailStage] || 'Processing' : 'Processing';
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#D6B65A]/15 text-[#E8CA75] border border-[#D6B65A]/40">
             <Loader2 className="h-2.5 w-2.5 animate-spin" /> {subLabel}
           </span>
         );
       }
       case 'completed':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
             <CheckCircle className="h-2.5 w-2.5" /> Completed
           </span>
         );
       case 'failed':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200">
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30">
             <AlertCircle className="h-2.5 w-2.5" /> Failed
           </span>
         );
@@ -629,25 +629,25 @@ export default function DocumentsPage() {
     switch (status) {
       case 'indexed':
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/30">
             <CheckCircle className="h-3 w-3" /> Completed
           </span>
         );
       case 'processing':
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200 animate-pulse">
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#D6B65A] bg-[#D6B65A]/15 px-2 py-0.5 rounded-full border border-[#D6B65A]/40 animate-pulse">
             <Clock className="h-3 w-3" /> Processing
           </span>
         );
       case 'failed':
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-red-700 bg-red-50 px-2 py-0.5 rounded-full border border-red-200">
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-300 bg-rose-500/15 px-2 py-0.5 rounded-full border border-rose-500/30">
             <AlertCircle className="h-3 w-3" /> Failed
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full">
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#B8B8B8] bg-[#191919] border border-[#303030] px-2 py-0.5 rounded-full">
             Pending
           </span>
         );
@@ -655,184 +655,186 @@ export default function DocumentsPage() {
   };
 
   return (
-    <div className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <BookOpen className="h-6 w-6 text-indigo-600" />
-            Institutional Knowledge Vault
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Browse, inspect, and bulk-ingest approved college regulations, examination criteria, and circulars.
-          </p>
-        </div>
-
-        {canUpload && (
-          <button
-            onClick={() => setShowUploadModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white font-medium text-xs hover:bg-indigo-700 transition shadow-sm"
-          >
-            <Upload className="h-4 w-4" />
-            Bulk Upload & Ingest {processingCount > 0 ? `(${processingCount} running)` : ''}
-          </button>
-        )}
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="relative w-full sm:w-80">
-          <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by title or filename..."
-            className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
-          />
-        </div>
-
-        <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto">
-          {[
-            { id: 'all', label: 'All Categories' },
-            { id: 'academic_regulations', label: 'Academic Regulations' },
-            { id: 'placements', label: 'Placements' },
-            { id: 'examination', label: 'Examination' },
-            { id: 'circulars', label: 'Circulars' },
-          ].map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
-                selectedCategory === cat.id
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              {cat.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Documents Grid */}
-      <div className="mt-6">
-        {isLoading && documents.length === 0 ? (
-          <div className="p-12 text-center text-xs text-slate-400">Loading documents...</div>
-        ) : filteredDocs.length === 0 ? (
-          <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">
-            <BookOpen className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-            <h3 className="text-sm font-semibold text-slate-700">No documents found</h3>
-            <p className="text-xs text-slate-400 mt-1">
-              Upload college documents to index them into the vector store.
+    <div className="flex-1 bg-[#050505] text-[#F5F5F5]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-[#303030]">
+          <div>
+            <h1 className="text-2xl font-bold text-[#F5F5F5] tracking-tight flex items-center gap-2">
+              <BookOpen className="h-6 w-6 text-[#D6B65A]" />
+              Institutional Knowledge Vault
+            </h1>
+            <p className="text-xs sm:text-sm text-[#B8B8B8] mt-1">
+              Browse, inspect, and bulk-ingest approved college regulations, examination criteria, and circulars.
             </p>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredDocs.map((doc) => (
-              <div
-                key={doc.id}
-                className="p-5 rounded-2xl bg-white border border-slate-200 hover:border-indigo-200 transition shadow-sm flex flex-col justify-between"
+
+          {canUpload && (
+            <button
+              onClick={() => setShowUploadModal(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-sm bg-[#D6B65A] text-[#050505] font-semibold text-xs hover:bg-[#E8CA75] transition"
+            >
+              <Upload className="h-4 w-4" />
+              Bulk Upload & Ingest {processingCount > 0 ? `(${processingCount} running)` : ''}
+            </button>
+          )}
+        </div>
+
+        {/* Filter and Search Bar */}
+        <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="relative w-full sm:w-80">
+            <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#858585]" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search by title or filename..."
+              className="w-full pl-9 pr-4 py-2 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] bg-[#191919]"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto">
+            {[
+              { id: 'all', label: 'All Categories' },
+              { id: 'academic_regulations', label: 'Academic Regulations' },
+              { id: 'placements', label: 'Placements' },
+              { id: 'examination', label: 'Examination' },
+              { id: 'circulars', label: 'Circulars' },
+            ].map((cat) => (
+              <button
+                key={cat.id}
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`px-3 py-1.5 rounded-sm text-xs font-medium whitespace-nowrap transition ${
+                  selectedCategory === cat.id
+                    ? 'bg-[#D6B65A] text-[#050505] font-semibold'
+                    : 'bg-[#191919] border border-[#303030] text-[#B8B8B8] hover:border-[#E8CA75]/60 hover:text-[#E8CA75]'
+                }`}
               >
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    {getStatusIcon(doc.processing_status)}
-                    <span className="text-[10px] font-mono text-slate-400 uppercase">
-                      {doc.file_type.toUpperCase()} • v{doc.version}
-                    </span>
-                  </div>
-
-                  <h3 className="font-bold text-sm text-slate-900 leading-snug">{doc.title}</h3>
-                  <div className="text-[11px] text-slate-500 font-mono mt-1 truncate">
-                    {doc.filename}
-                  </div>
-                  {doc.processing_status === 'failed' && doc.error_message && (
-                    <div className="mt-2 p-2 rounded-lg bg-red-50 text-red-700 text-[11px]">
-                      {doc.error_message}
-                    </div>
-                  )}
-
-                  <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs text-slate-600">
-                    <div>
-                      <span className="text-[10px] text-slate-400 block uppercase">Pages</span>
-                      <span className="font-semibold text-slate-800">{doc.page_count} pages</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-400 block uppercase">Chunks</span>
-                      <span className="font-semibold text-slate-800">{doc.chunk_count} vectors</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] text-slate-400">AY: {doc.academic_year}</span>
-                  <div className="flex items-center gap-1.5">
-                    {doc.processing_status === 'failed' && (
-                      <button
-                        onClick={() => handleRetryVaultDoc(doc.id)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-[11px] font-medium transition"
-                        title="Retry ingestion"
-                      >
-                        <RotateCcw className="h-3 w-3" /> Retry
-                      </button>
-                    )}
-                    <button
-                      onClick={() => handleDelete(doc.id)}
-                      className="p-1 text-slate-400 hover:text-red-600 rounded transition"
-                      title="Delete document"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
+                {cat.label}
+              </button>
             ))}
           </div>
-        )}
+        </div>
+
+        {/* Documents Grid */}
+        <div className="mt-6">
+          {isLoading && documents.length === 0 ? (
+            <div className="p-12 text-center text-xs text-[#858585]">Loading documents...</div>
+          ) : filteredDocs.length === 0 ? (
+            <div className="p-12 text-center bg-[#111111] rounded-sm border border-[#303030]">
+              <BookOpen className="h-8 w-8 text-[#858585] mx-auto mb-2" />
+              <h3 className="text-sm font-semibold text-[#F5F5F5]">No documents found</h3>
+              <p className="text-xs text-[#B8B8B8] mt-1">
+                Upload college documents to index them into the vector store.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredDocs.map((doc) => (
+                <div
+                  key={doc.id}
+                  className="p-5 rounded-sm bg-[#111111] border border-[#303030] hover:border-[#E8CA75]/60 transition flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      {getStatusIcon(doc.processing_status)}
+                      <span className="text-[10px] font-mono text-[#858585] uppercase">
+                        {doc.file_type.toUpperCase()} • v{doc.version}
+                      </span>
+                    </div>
+
+                    <h3 className="font-bold text-sm text-[#F5F5F5] leading-snug">{doc.title}</h3>
+                    <div className="text-[11px] text-[#858585] font-mono mt-1 truncate">
+                      {doc.filename}
+                    </div>
+                    {doc.processing_status === 'failed' && doc.error_message && (
+                      <div className="mt-2 p-2 rounded-sm bg-rose-500/10 border border-rose-500/30 text-rose-300 text-[11px]">
+                        {doc.error_message}
+                      </div>
+                    )}
+
+                    <div className="mt-4 pt-3 border-t border-[#303030] grid grid-cols-2 gap-2 text-xs text-[#B8B8B8]">
+                      <div>
+                        <span className="text-[10px] text-[#858585] block uppercase">Pages</span>
+                        <span className="font-semibold text-[#F5F5F5]">{doc.page_count} pages</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#858585] block uppercase">Chunks</span>
+                        <span className="font-semibold text-[#F5F5F5]">{doc.chunk_count} vectors</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 pt-3 border-t border-[#303030] flex items-center justify-between">
+                    <span className="text-[11px] text-[#858585]">AY: {doc.academic_year}</span>
+                    <div className="flex items-center gap-1.5">
+                      {doc.processing_status === 'failed' && (
+                        <button
+                          onClick={() => handleRetryVaultDoc(doc.id)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-[#D6B65A]/15 text-[#D6B65A] hover:bg-[#D6B65A]/25 border border-[#D6B65A]/30 text-[11px] font-medium transition"
+                          title="Retry ingestion"
+                        >
+                          <RotateCcw className="h-3 w-3" /> Retry
+                        </button>
+                      )}
+                      <button
+                        onClick={() => handleDelete(doc.id)}
+                        className="p-1 text-[#858585] hover:text-rose-400 rounded transition"
+                        title="Delete document"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Bulk Upload & Ingestion Modal */}
       {showUploadModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-[#111111] rounded-sm max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-[#303030] overflow-hidden">
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#303030] bg-[#0B0B0B]">
               <div>
-                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <Files className="h-4 w-4 text-indigo-600" />
+                <h2 className="text-sm font-bold text-[#F5F5F5] flex items-center gap-2">
+                  <Files className="h-4 w-4 text-[#D6B65A]" />
                   Bulk Document Upload & Vector Ingestion
                 </h2>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-[11px] text-[#B8B8B8] mt-0.5">
                   Select or drag-and-drop up to {MAX_BATCH_FILES} files (PDF, DOCX, XLSX, CSV, TXT).
                 </p>
               </div>
               <button
                 onClick={() => setShowUploadModal(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/50 transition"
+                className="p-1.5 rounded-sm text-[#858585] hover:text-[#F5F5F5] hover:bg-[#191919] transition"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="p-6 overflow-y-auto space-y-5 flex-1">
+            <div className="p-6 overflow-y-auto custom-scrollbar space-y-5 flex-1">
               {batchError && (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                <div className="p-3 rounded-sm bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
                   <AlertCircle className="h-4 w-4 shrink-0" />
                   <span>{batchError}</span>
                 </div>
               )}
 
               {/* Default Batch Metadata */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-sm bg-[#191919] border border-[#303030]">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#B8B8B8] mb-1">
                     Default Category
                   </label>
                   <select
                     value={defaultCategory}
                     onChange={(e) => handleDefaultCategoryChange(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white"
+                    className="w-full px-3 py-2 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] focus:outline-none bg-[#050505]"
                   >
                     {CATEGORY_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -843,7 +845,7 @@ export default function DocumentsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#B8B8B8] mb-1">
                     Default Academic Year
                   </label>
                   <input
@@ -851,7 +853,7 @@ export default function DocumentsPage() {
                     value={defaultYear}
                     onChange={(e) => handleDefaultYearChange(e.target.value)}
                     placeholder="2025-2026"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white"
+                    className="w-full px-3 py-2 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] placeholder-[#858585] focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] focus:outline-none bg-[#050505]"
                   />
                 </div>
               </div>
@@ -871,10 +873,10 @@ export default function DocumentsPage() {
                   }
                 }}
                 onClick={() => fileInputRef.current?.click()}
-                className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition ${
+                className={`border-2 border-dashed rounded-sm p-6 text-center cursor-pointer transition ${
                   isDragging
-                    ? 'border-indigo-500 bg-indigo-50/70'
-                    : 'border-slate-300 bg-slate-50/40 hover:border-indigo-400 hover:bg-indigo-50/30'
+                    ? 'border-[#D6B65A] bg-[#D6B65A]/10'
+                    : 'border-[#303030] bg-[#191919] hover:border-[#E8CA75]/60'
                 }`}
               >
                 <input
@@ -890,38 +892,38 @@ export default function DocumentsPage() {
                   }}
                   className="hidden"
                 />
-                <Upload className="h-8 w-8 text-indigo-500 mx-auto mb-2" />
-                <div className="text-xs font-semibold text-slate-800">
-                  Drag & drop documents here, or <span className="text-indigo-600 underline">browse files</span>
+                <Upload className="h-8 w-8 text-[#D6B65A] mx-auto mb-2" />
+                <div className="text-xs font-semibold text-[#F5F5F5]">
+                  Drag & drop documents here, or <span className="text-[#D6B65A] underline">browse files</span>
                 </div>
-                <div className="text-[11px] text-slate-500 mt-1">
+                <div className="text-[11px] text-[#858585] mt-1">
                   Supported: PDF, DOCX, XLSX, CSV, TXT • {queue.length} / {MAX_BATCH_FILES} files selected
                 </div>
               </div>
 
               {/* Overall Batch Progress Bar */}
               {totalCount > 0 && (
-                <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-2">
+                <div className="p-3.5 rounded-sm bg-[#191919] border border-[#303030] space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-bold text-slate-800">
+                    <span className="font-bold text-[#F5F5F5]">
                       Overall Batch Progress ({completedCount}/{totalCount} completed)
                     </span>
-                    <span className="font-mono font-semibold text-indigo-600">
+                    <span className="font-mono font-semibold text-[#D6B65A]">
                       {overallProgressPercent}%
                     </span>
                   </div>
-                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-[#050505] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-indigo-600 transition-all duration-300"
+                      className="h-full bg-[#D6B65A] transition-all duration-300"
                       style={{ width: `${overallProgressPercent}%` }}
                     />
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
-                    <span>Pending: <strong className="text-slate-700">{pendingCount}</strong></span>
-                    <span>Uploading: <strong className="text-blue-600">{uploadingCount}</strong></span>
-                    <span>Processing: <strong className="text-indigo-600">{processingCount}</strong></span>
-                    <span>Completed: <strong className="text-emerald-600">{completedCount}</strong></span>
-                    <span>Failed: <strong className="text-red-600">{failedCount}</strong></span>
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#858585]">
+                    <span>Pending: <strong className="text-[#B8B8B8]">{pendingCount}</strong></span>
+                    <span>Uploading: <strong className="text-[#D6B65A]">{uploadingCount}</strong></span>
+                    <span>Processing: <strong className="text-[#E8CA75]">{processingCount}</strong></span>
+                    <span>Completed: <strong className="text-emerald-400">{completedCount}</strong></span>
+                    <span>Failed: <strong className="text-rose-400">{failedCount}</strong></span>
                   </div>
                 </div>
               )}
@@ -930,37 +932,37 @@ export default function DocumentsPage() {
               {queue.length > 0 && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    <span className="text-xs font-bold text-[#B8B8B8] uppercase tracking-wider">
                       Queued Documents ({queue.length})
                     </span>
                     {!isBatchUploading && (
                       <button
                         type="button"
                         onClick={clearQueue}
-                        className="text-[11px] text-slate-500 hover:text-red-600 font-medium"
+                        className="text-[11px] text-[#858585] hover:text-rose-400 font-medium"
                       >
                         Clear Queue
                       </button>
                     )}
                   </div>
 
-                  <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                  <div className="space-y-2 max-h-72 overflow-y-auto custom-scrollbar pr-1">
                     {queue.map((item) => (
                       <div
                         key={item.localId}
-                        className="p-3 rounded-xl border border-slate-200 bg-white space-y-2"
+                        className="p-3 rounded-sm border border-[#303030] bg-[#191919] space-y-2"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                            <FileText className="h-4 w-4 text-indigo-500 shrink-0 mt-0.5" />
+                            <FileText className="h-4 w-4 text-[#D6B65A] shrink-0 mt-0.5" />
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-xs font-semibold text-slate-900 truncate">
+                                <span className="text-xs font-semibold text-[#F5F5F5] truncate">
                                   {item.title}
                                 </span>
                                 {getQueueStageBadge(item)}
                               </div>
-                              <div className="text-[11px] text-slate-500 font-mono truncate mt-0.5">
+                              <div className="text-[11px] text-[#858585] font-mono truncate mt-0.5">
                                 {item.fileName} • {formatFileSize(item.fileSize)} •{' '}
                                 {CATEGORY_OPTIONS.find((c) => c.value === item.category)?.label ||
                                   item.category}{' '}
@@ -970,7 +972,7 @@ export default function DocumentsPage() {
                                   : ''}
                               </div>
                               {item.error && (
-                                <div className="text-[11px] text-red-600 mt-1">{item.error}</div>
+                                <div className="text-[11px] text-rose-400 mt-1">{item.error}</div>
                               )}
                             </div>
                           </div>
@@ -983,11 +985,11 @@ export default function DocumentsPage() {
                                 onClick={() =>
                                   updateQueueItem(item.localId, { isEditing: !item.isEditing })
                                 }
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition"
+                                className="p-1.5 rounded-sm text-[#858585] hover:text-[#D6B65A] hover:bg-[#111111] transition"
                                 title="Edit metadata"
                               >
                                 {item.isEditing ? (
-                                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                  <Check className="h-3.5 w-3.5 text-emerald-400" />
                                 ) : (
                                   <Edit3 className="h-3.5 w-3.5" />
                                 )}
@@ -1000,7 +1002,7 @@ export default function DocumentsPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleRetryQueueItem(item)}
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-[11px] font-medium transition"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-[#D6B65A]/15 text-[#D6B65A] hover:bg-[#D6B65A]/25 text-[11px] font-medium transition"
                                 >
                                   <RotateCcw className="h-3 w-3" /> Retry
                                 </button>
@@ -1011,7 +1013,7 @@ export default function DocumentsPage() {
                               <button
                                 type="button"
                                 onClick={() => removeQueueItem(item.localId)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition"
+                                className="p-1.5 rounded-sm text-[#858585] hover:text-rose-400 hover:bg-[#111111] transition"
                                 title="Remove from queue"
                               >
                                 <X className="h-3.5 w-3.5" />
@@ -1021,14 +1023,14 @@ export default function DocumentsPage() {
                         </div>
 
                         {/* Individual Progress Bar */}
-                        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div className="w-full h-1.5 bg-[#050505] rounded-full overflow-hidden">
                           <div
                             className={`h-full transition-all duration-300 ${
                               item.stage === 'failed'
-                                ? 'bg-red-500'
+                                ? 'bg-rose-500'
                                 : item.stage === 'completed'
                                 ? 'bg-emerald-500'
-                                : 'bg-indigo-500'
+                                : 'bg-[#D6B65A]'
                             }`}
                             style={{ width: getStageProgressWidth(item.stage) }}
                           />
@@ -1036,7 +1038,7 @@ export default function DocumentsPage() {
 
                         {/* Inline Metadata Editor */}
                         {item.isEditing && item.stage === 'pending' && (
-                          <div className="pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <div className="pt-2 border-t border-[#303030] grid grid-cols-1 sm:grid-cols-3 gap-2">
                             <input
                               type="text"
                               value={item.title}
@@ -1047,7 +1049,7 @@ export default function DocumentsPage() {
                                 })
                               }
                               placeholder="Document Title"
-                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#050505] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#D6B65A] focus:outline-none"
                             />
                             <select
                               value={item.category}
@@ -1057,7 +1059,7 @@ export default function DocumentsPage() {
                                   customMeta: true,
                                 })
                               }
-                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white"
+                              className="px-2.5 py-1.5 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#D6B65A] focus:outline-none bg-[#050505]"
                             >
                               {CATEGORY_OPTIONS.map((opt) => (
                                 <option key={opt.value} value={opt.value}>
@@ -1075,7 +1077,7 @@ export default function DocumentsPage() {
                                 })
                               }
                               placeholder="2025-2026"
-                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#050505] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#D6B65A] focus:outline-none"
                             />
                           </div>
                         )}
@@ -1087,8 +1089,8 @@ export default function DocumentsPage() {
             </div>
 
             {/* Modal Footer */}
-            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
-              <div className="text-[11px] text-slate-500">
+            <div className="px-6 py-4 border-t border-[#303030] bg-[#0B0B0B] flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11px] text-[#858585]">
                 {processingCount > 0
                   ? `Indexing ${processingCount} document(s) in background...`
                   : completedCount > 0
@@ -1100,7 +1102,7 @@ export default function DocumentsPage() {
                 <button
                   type="button"
                   onClick={() => setShowUploadModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-200/60 transition"
+                  className="px-4 py-2 rounded-sm text-xs font-medium text-[#B8B8B8] hover:bg-[#191919] hover:text-[#F5F5F5] transition"
                 >
                   Close
                 </button>
@@ -1110,7 +1112,7 @@ export default function DocumentsPage() {
                     type="button"
                     disabled={isBatchUploading}
                     onClick={handleRetryAllFailed}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-white hover:bg-amber-600 disabled:opacity-50 flex items-center gap-1.5 transition"
+                    className="px-4 py-2 rounded-sm text-xs font-semibold bg-[#191919] border border-[#D6B65A]/40 text-[#D6B65A] hover:bg-[#D6B65A]/15 disabled:opacity-50 flex items-center gap-1.5 transition"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Retry Failed ({retryableFailedCount})
@@ -1121,7 +1123,7 @@ export default function DocumentsPage() {
                   type="button"
                   disabled={isBatchUploading || pendingCount === 0}
                   onClick={handleUploadAll}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 flex items-center gap-1.5 transition shadow-sm"
+                  className="px-4 py-2 rounded-sm text-xs font-semibold bg-[#D6B65A] text-[#050505] hover:bg-[#E8CA75] disabled:opacity-50 flex items-center gap-1.5 transition"
                 >
                   {isBatchUploading ? (
                     <>

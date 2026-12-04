@@ -43,171 +43,173 @@ export default function AdminDashboardPage() {
   };
 
   return (
-    <div className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6 text-indigo-600" />
-            Institutional Administration & Ingestion Monitor
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Real-time analytics, vector chunk health, and system diagnostics derived directly from PostgreSQL.
-          </p>
+    <div className="flex-1 bg-[#050505] text-[#F5F5F5]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-8">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-[#303030]">
+          <div>
+            <h1 className="text-2xl font-bold text-[#F5F5F5] tracking-tight flex items-center gap-2">
+              <ShieldCheck className="h-6 w-6 text-[#D6B65A]" />
+              Institutional Administration & Ingestion Monitor
+            </h1>
+            <p className="text-xs sm:text-sm text-[#B8B8B8] mt-1">
+              Real-time analytics, vector chunk health, and system diagnostics derived directly from PostgreSQL.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link
+              href="/chat"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm bg-[#D6B65A] text-xs font-semibold text-[#050505] hover:bg-[#E8CA75] transition"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              Open Admin Chat
+            </Link>
+            <button
+              onClick={loadDashboard}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm bg-[#191919] border border-[#303030] text-xs font-semibold text-[#F5F5F5] hover:border-[#E8CA75]/60 hover:text-[#E8CA75] transition"
+            >
+              <RefreshCw className="h-3.5 w-3.5 text-[#D6B65A]" />
+              Refresh Metrics
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Link
-            href="/chat"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700 transition shadow-sm"
-          >
-            <MessageSquare className="h-3.5 w-3.5" />
-            Open Admin Chat
-          </Link>
-          <button
-            onClick={loadDashboard}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-sm"
-          >
-            <RefreshCw className="h-3.5 w-3.5 text-slate-500" />
-            Refresh Metrics
-          </button>
-        </div>
+        {isLoading ? (
+          <div className="p-12 text-center text-xs text-[#858585]">Loading system metrics...</div>
+        ) : (
+          <>
+            {/* Key Metrics Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-5 rounded-sm bg-[#111111] border border-[#303030] flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] font-bold uppercase text-[#858585]">Indexed Documents</span>
+                  <div className="text-2xl font-black text-[#F5F5F5] mt-1">
+                    {analytics?.documents?.indexed || 0}
+                    <span className="text-xs font-normal text-[#858585] ml-1.5">
+                      / {analytics?.documents?.total || 0} total
+                    </span>
+                  </div>
+                </div>
+                <div className="h-10 w-10 rounded-sm bg-[#D6B65A]/15 border border-[#D6B65A]/30 flex items-center justify-center text-[#D6B65A]">
+                  <FileCheck className="h-5 w-5" />
+                </div>
+              </div>
+
+              <div className="p-5 rounded-sm bg-[#111111] border border-[#303030] flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] font-bold uppercase text-[#858585]">Vector Embeddings</span>
+                  <div className="text-2xl font-black text-[#F5F5F5] mt-1">
+                    {analytics?.documents?.total_chunks || 0}
+                    <span className="text-xs font-normal text-[#858585] ml-1.5">chunks</span>
+                  </div>
+                </div>
+                <div className="h-10 w-10 rounded-sm bg-[#D6B65A]/15 border border-[#D6B65A]/30 flex items-center justify-center text-[#D6B65A]">
+                  <Layers className="h-5 w-5" />
+                </div>
+              </div>
+
+              <div className="p-5 rounded-sm bg-[#111111] border border-[#303030] flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] font-bold uppercase text-[#858585]">Average RAG Latency</span>
+                  <div className="text-2xl font-black text-[#F5F5F5] mt-1">
+                    {analytics?.conversations?.avg_latency_ms || 0}
+                    <span className="text-xs font-normal text-[#858585] ml-1.5">ms</span>
+                  </div>
+                </div>
+                <div className="h-10 w-10 rounded-sm bg-[#D6B65A]/15 border border-[#D6B65A]/30 flex items-center justify-center text-[#D6B65A]">
+                  <Clock className="h-5 w-5" />
+                </div>
+              </div>
+
+              <div className="p-5 rounded-sm bg-[#111111] border border-[#303030] flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] font-bold uppercase text-[#858585]">User Satisfaction</span>
+                  <div className="text-2xl font-black text-[#F5F5F5] mt-1">
+                    {analytics?.feedback?.avg_rating || '5.0'}
+                    <span className="text-xs font-normal text-[#858585] ml-1.5">/ 5.0</span>
+                  </div>
+                </div>
+                <div className="h-10 w-10 rounded-sm bg-[#D6B65A]/15 border border-[#D6B65A]/30 flex items-center justify-center text-[#D6B65A]">
+                  <Star className="h-5 w-5" />
+                </div>
+              </div>
+            </div>
+
+            {/* System Diagnostics & Infrastructure */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="p-6 rounded-sm bg-[#111111] border border-[#303030] space-y-4">
+                <h2 className="text-sm font-bold text-[#F5F5F5] uppercase tracking-wider flex items-center gap-2">
+                  <Server className="h-4 w-4 text-[#D6B65A]" />
+                  Backend & Retrieval Infrastructure
+                </h2>
+
+                <div className="space-y-3 text-xs">
+                  <div className="flex items-center justify-between p-2.5 rounded-sm bg-[#191919] border border-[#303030]">
+                    <span className="text-[#B8B8B8] font-medium">Service Name</span>
+                    <span className="font-semibold text-[#F5F5F5]">{health?.service || 'CampusMind AI'}</span>
+                  </div>
+                  <div className="flex items-center justify-between p-2.5 rounded-sm bg-[#191919] border border-[#303030]">
+                    <span className="text-[#B8B8B8] font-medium">API Version</span>
+                    <span className="font-semibold text-[#F5F5F5]">{health?.version || '1.0.0'}</span>
+                  </div>
+                  <div className="flex items-center justify-between p-2.5 rounded-sm bg-[#191919] border border-[#303030]">
+                    <span className="text-[#B8B8B8] font-medium">Database Health</span>
+                    <span className="font-semibold text-emerald-400 flex items-center gap-1">
+                      <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                      {health?.database || 'healthy'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between p-2.5 rounded-sm bg-[#191919] border border-[#303030]">
+                    <span className="text-[#B8B8B8] font-medium">Vector Dimensions</span>
+                    <span className="font-mono text-[#F5F5F5]">768 (pgvector)</span>
+                  </div>
+                  <div className="flex items-center justify-between p-2.5 rounded-sm bg-[#191919] border border-[#303030]">
+                    <span className="text-[#B8B8B8] font-medium">Active AI Provider</span>
+                    <span className="font-semibold text-[#D6B65A]">{health?.ai_provider?.toUpperCase() || 'GEMINI'}</span>
+                  </div>
+                  <div className="flex items-center justify-between p-2.5 rounded-sm bg-[#191919] border border-[#303030]">
+                    <span className="text-[#B8B8B8] font-medium">LLM Model</span>
+                    <span className="font-mono text-[#F5F5F5]">{health?.llm_model || 'gemini-3.8-flash'}</span>
+                  </div>
+                  <div className="flex items-center justify-between p-2.5 rounded-sm bg-[#191919] border border-[#303030]">
+                    <span className="text-[#B8B8B8] font-medium">Embedding Model</span>
+                    <span className="font-mono text-[#F5F5F5]">{health?.embedding_model || 'models/gemini-embedding-001'}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-6 rounded-sm bg-[#111111] border border-[#303030] space-y-4">
+                <h2 className="text-sm font-bold text-[#F5F5F5] uppercase tracking-wider flex items-center gap-2">
+                  <Database className="h-4 w-4 text-[#D6B65A]" />
+                  Document Processing Health
+                </h2>
+
+                <div className="space-y-3 text-xs">
+                  <div className="p-3 rounded-sm bg-[#191919] border border-[#303030] flex items-center justify-between">
+                    <span className="text-[#B8B8B8]">Pending Policy Review Items</span>
+                    <span className="font-bold text-[#D6B65A] px-2 py-0.5 rounded bg-[#D6B65A]/15 border border-[#D6B65A]/30">
+                      {analytics?.policy_governance?.pending_conflicts || 0}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-sm bg-[#191919] border border-[#303030] flex items-center justify-between">
+                    <span className="text-[#B8B8B8]">Failed Ingestion Jobs</span>
+                    <span className="font-bold text-[#F5F5F5] px-2 py-0.5 rounded bg-[#111111] border border-[#303030]">
+                      {analytics?.documents?.failed || 0}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-sm bg-[#191919] border border-[#303030] flex items-center justify-between">
+                    <span className="text-[#B8B8B8]">Total User Feedback Records</span>
+                    <span className="font-bold text-[#F5F5F5]">
+                      {analytics?.feedback?.total || 0} entries
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
       </div>
-
-      {isLoading ? (
-        <div className="p-12 text-center text-xs text-slate-400">Loading system metrics...</div>
-      ) : (
-        <>
-          {/* Key Metrics Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-between">
-              <div>
-                <span className="text-[11px] font-bold uppercase text-slate-400">Indexed Documents</span>
-                <div className="text-2xl font-black text-slate-900 mt-1">
-                  {analytics?.documents?.indexed || 0}
-                  <span className="text-xs font-normal text-slate-400 ml-1.5">
-                    / {analytics?.documents?.total || 0} total
-                  </span>
-                </div>
-              </div>
-              <div className="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
-                <FileCheck className="h-5 w-5" />
-              </div>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-between">
-              <div>
-                <span className="text-[11px] font-bold uppercase text-slate-400">Vector Embeddings</span>
-                <div className="text-2xl font-black text-slate-900 mt-1">
-                  {analytics?.documents?.total_chunks || 0}
-                  <span className="text-xs font-normal text-slate-400 ml-1.5">chunks</span>
-                </div>
-              </div>
-              <div className="h-10 w-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
-                <Layers className="h-5 w-5" />
-              </div>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-between">
-              <div>
-                <span className="text-[11px] font-bold uppercase text-slate-400">Average RAG Latency</span>
-                <div className="text-2xl font-black text-slate-900 mt-1">
-                  {analytics?.conversations?.avg_latency_ms || 0}
-                  <span className="text-xs font-normal text-slate-400 ml-1.5">ms</span>
-                </div>
-              </div>
-              <div className="h-10 w-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-                <Clock className="h-5 w-5" />
-              </div>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-between">
-              <div>
-                <span className="text-[11px] font-bold uppercase text-slate-400">User Satisfaction</span>
-                <div className="text-2xl font-black text-slate-900 mt-1">
-                  {analytics?.feedback?.avg_rating || '5.0'}
-                  <span className="text-xs font-normal text-slate-400 ml-1.5">/ 5.0</span>
-                </div>
-              </div>
-              <div className="h-10 w-10 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
-                <Star className="h-5 w-5" />
-              </div>
-            </div>
-          </div>
-
-          {/* System Diagnostics & Infrastructure */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
-              <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                <Server className="h-4 w-4 text-indigo-600" />
-                Backend & Retrieval Infrastructure
-              </h2>
-
-              <div className="space-y-3 text-xs">
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 font-medium">Service Name</span>
-                  <span className="font-semibold text-slate-900">{health?.service || 'CampusMind AI'}</span>
-                </div>
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 font-medium">API Version</span>
-                  <span className="font-semibold text-slate-900">{health?.version || '1.0.0'}</span>
-                </div>
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 font-medium">Database Health</span>
-                  <span className="font-semibold text-emerald-600 flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                    {health?.database || 'healthy'}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 font-medium">Vector Dimensions</span>
-                  <span className="font-mono text-slate-800">768 (pgvector)</span>
-                </div>
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 font-medium">Active AI Provider</span>
-                  <span className="font-semibold text-indigo-600">{health?.ai_provider?.toUpperCase() || 'GEMINI'}</span>
-                </div>
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 font-medium">LLM Model</span>
-                  <span className="font-mono text-slate-800">{health?.llm_model || 'gemini-3.8-flash'}</span>
-                </div>
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 font-medium">Embedding Model</span>
-                  <span className="font-mono text-slate-800">{health?.embedding_model || 'models/gemini-embedding-001'}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
-              <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                <Database className="h-4 w-4 text-indigo-600" />
-                Document Processing Health
-              </h2>
-
-              <div className="space-y-3 text-xs">
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                  <span className="text-slate-600">Pending Policy Review Items</span>
-                  <span className="font-bold text-amber-700 px-2 py-0.5 rounded bg-amber-100">
-                    {analytics?.policy_governance?.pending_conflicts || 0}
-                  </span>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                  <span className="text-slate-600">Failed Ingestion Jobs</span>
-                  <span className="font-bold text-slate-700 px-2 py-0.5 rounded bg-slate-200">
-                    {analytics?.documents?.failed || 0}
-                  </span>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                  <span className="text-slate-600">Total User Feedback Records</span>
-                  <span className="font-bold text-slate-700">
-                    {analytics?.feedback?.total || 0} entries
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
     </div>
   );
 }
