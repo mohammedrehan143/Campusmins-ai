@@ -13,9 +13,68 @@ from app.agents.composer import ResponseComposerAgent
 class CampusMindAgentWorkflow:
     """LangGraph-orchestrated multi-agent intelligence graph."""
 
+    CONVERSATIONAL_RESPONSES = {
+        "greeting": (
+            "Hello! I'm CampusMind AI, your college assistant. I can help you find clear, "
+            "accurate answers from official college documents—such as attendance rules, "
+            "examination policies, placement criteria, hostel guidelines, and circulars. "
+            "What would you like to know?"
+        ),
+        "casual": (
+            "I'm CampusMind AI, your college assistant—here and ready to help! "
+            "Ask me any question about college regulations, attendance requirements, "
+            "examinations, placements, fees, or campus services, and I'll answer using "
+            "your institution's official documents."
+        ),
+        "identity": (
+            "I'm CampusMind AI, a college assistant designed to answer your academic and "
+            "administrative questions using official college documents with traceable document "
+            "and page citations. Feel free to ask about attendance policies, exam rules, "
+            "placement eligibility, hostel guidelines, scholarships, or campus services."
+        ),
+        "gratitude": (
+            "You're welcome! I'm CampusMind AI, your college assistant—let me know "
+            "anytime you have questions about college policies or official documents."
+        ),
+        "farewell": (
+            "Goodbye! Reach out anytime whenever you need help from CampusMind AI with "
+            "college policies or campus documents."
+        ),
+    }
+
     def __init__(self, db: Session):
         self.db = db
         self.workflow = self._build_graph()
+
+    @staticmethod
+    def _route_after_understanding(state: AgentState) -> str:
+        if state.get("intent") == "conversational":
+            return "conversational"
+        return "rag"
+
+    @classmethod
+    def _respond_conversational(cls, state: AgentState) -> Dict[str, Any]:
+        subtype = QueryUnderstandingAgent.classify_conversational(
+            state.get("query", ""),
+            state.get("entities", []),
+        ) or "casual"
+        reply = cls.CONVERSATIONAL_RESPONSES.get(
+            subtype,
+            cls.CONVERSATIONAL_RESPONSES["casual"],
+        )
+        step = f"Handled conversational query ({subtype}) directly without invoking document retrieval"
+        return {
+            "evidences": [],
+            "context_evidences": [],
+            "citations": [],
+            "policy_conflicts": [],
+            "unsupported_claims": [],
+            "verified_claim_count": 0,
+            "verification_passed": True,
+            "answer_status": "clarification",
+            "final_answer": reply,
+            "reasoning_steps": state.get("reasoning_steps", []) + [step],
+        }
 
     def _build_graph(self):
         graph = StateGraph(AgentState)
@@ -25,6 +84,7 @@ class CampusMindAgentWorkflow:
 
         # Register nodes
         graph.add_node("understand", QueryUnderstandingAgent.execute)
+        graph.add_node("respond_conversational", self._respond_conversational)
         graph.add_node("plan", QueryPlanningAgent.execute)
         graph.add_node("retrieve", retrieval_worker.execute)
         graph.add_node("reason", ReasoningAgent.execute)
@@ -32,9 +92,17 @@ class CampusMindAgentWorkflow:
         graph.add_node("verify", VerificationAgent.execute)
         graph.add_node("compose", ResponseComposerAgent.execute)
 
-        # Define deterministic linear and conditional edges
+        # Conditional routing after understanding so casual/greeting queries bypass RAG
         graph.add_edge(START, "understand")
-        graph.add_edge("understand", "plan")
+        graph.add_conditional_edges(
+            "understand",
+            self._route_after_understanding,
+            {
+                "conversational": "respond_conversational",
+                "rag": "plan",
+            },
+        )
+        graph.add_edge("respond_conversational", END)
         graph.add_edge("plan", "retrieve")
         graph.add_edge("retrieve", "reason")
         graph.add_edge("reason", "check_policy")
