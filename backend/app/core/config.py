@@ -105,6 +105,9 @@ class Settings(BaseSettings):
     WORKER_MAX_RSS_MB: float = 450.0
     RAG_CONTEXT_BUDGET_TOKENS: int = 12000
     RAG_MAX_CONTEXT_CHUNKS: int = 18
+    RAG_MIN_EVIDENCE_SCORE: float = 0.35
+    RAG_MAX_SELECTED_EVIDENCE: int = 5
+    RAG_DUPLICATE_SIMILARITY_THRESHOLD: float = 0.78
     
     # Reranking configuration
     RERANKER_PROVIDER: str = "local"  # 'local', 'bge', 'none'

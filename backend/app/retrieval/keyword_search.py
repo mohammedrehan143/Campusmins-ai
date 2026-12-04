@@ -15,7 +15,8 @@ class KeywordSearchResult:
         document_version: str,
         document_category: str,
         academic_year: str,
-        keyword_score: float
+        keyword_score: float,
+        document_status: str = "active",
     ):
         self.chunk_id = chunk_id
         self.document_id = document_id
@@ -27,6 +28,7 @@ class KeywordSearchResult:
         self.document_category = document_category
         self.academic_year = academic_year
         self.keyword_score = keyword_score
+        self.document_status = document_status
 
 class KeywordSearchEngine:
     """Full-text keyword and BM25-style lexical search engine."""
@@ -77,7 +79,10 @@ class KeywordSearchEngine:
 
         query_builder = db.query(DocumentChunk, Document).join(
             Document, Document.id == DocumentChunk.document_id
-        ).filter(Document.processing_status == "indexed")
+        ).filter(
+            Document.processing_status == "indexed",
+            Document.status != "archived",
+        )
 
         if department_id:
             query_builder = query_builder.filter(Document.department_id == department_id)
@@ -103,15 +108,25 @@ class KeywordSearchEngine:
             if exact_phrase and exact_phrase in text_lower:
                 score += 5.0
 
-            # Match individual keywords
+            # Match individual keywords & distinct keyword coverage
+            matched_distinct = 0
             for kw in keywords:
+                kw_hit = False
                 if kw in section_lower:
-                    score += 2.0
-                if kw in doc_title_lower:
                     score += 1.5
+                    kw_hit = True
+                if kw in doc_title_lower:
+                    score += 1.2
+                    kw_hit = True
                 count = text_normalized.count(kw)
                 if count > 0:
-                    score += min(count * 0.75, 3.5)
+                    score += min(count * 0.5, 2.0)
+                    kw_hit = True
+                if kw_hit:
+                    matched_distinct += 1
+
+            if keywords and matched_distinct > 0:
+                score += (matched_distinct / len(keywords)) * 2.5
 
             # Lighter boost for domain synonyms (helps scanned certificates & rephrased queries)
             for syn in expanded_terms:
@@ -131,7 +146,8 @@ class KeywordSearchEngine:
                     document_version=doc.version or "1.0",
                     document_category=doc.document_category,
                     academic_year=doc.academic_year,
-                    keyword_score=score
+                    keyword_score=score,
+                    document_status=doc.status or "active",
                 ))
 
         scored_results.sort(key=lambda x: x.keyword_score, reverse=True)

@@ -20,6 +20,7 @@ class FusedSearchResult:
         rerank_score: float = 0.0,
         vector_score: float = 0.0,
         keyword_score: float = 0.0,
+        document_status: str = "active",
     ):
         self.chunk_id = chunk_id
         self.document_id = document_id
@@ -36,6 +37,7 @@ class FusedSearchResult:
         self.rerank_score = rerank_score
         self.vector_score = vector_score
         self.keyword_score = keyword_score
+        self.document_status = document_status
 
 class RankFusion:
     """Reciprocal Rank Fusion (RRF) algorithm to combine semantic and lexical ranks."""
@@ -100,6 +102,7 @@ class RankFusion:
                 rrf_score=item["rrf_score"],
                 vector_score=item["vector_score"],
                 keyword_score=item["keyword_score"],
+                document_status=getattr(base, "document_status", "active"),
             ))
 
         fused.sort(key=lambda x: (-x.rrf_score, min(x.vector_rank, x.keyword_rank), x.chunk_id))

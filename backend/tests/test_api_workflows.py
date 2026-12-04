@@ -64,7 +64,7 @@ def test_unsupported_query_abstains(client, student_headers):
     assert res.status_code == 200
     data = res.json()
     assert data["answer_status"] == "unsupported"
-    assert "I couldn't find sufficient information" in data["answer"]
+    assert "couldn't find" in data["answer"].lower()
     assert len(data["citations"]) == 0
 
 

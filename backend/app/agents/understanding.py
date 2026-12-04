@@ -182,11 +182,51 @@ class QueryUnderstandingAgent:
         elif "compare" in query_lower or "conflict" in query_lower or "difference" in query_lower:
             intent = "policy_comparison"
 
-        step = f"Analyzed query intent: '{intent}' (multi-hop: {is_multi_hop}, entities: {entities})"
+        # Identify expected answer type (percentage, number, date, person, rule, comparison)
+        expected_answer_type = "rule"
+        if intent == "policy_comparison":
+            expected_answer_type = "comparison"
+        elif any(term in query_lower for term in ("percentage", "percent", "%", "how much attendance", "what attendance", "minimum attendance")):
+            expected_answer_type = "percentage"
+        elif any(term in query_lower for term in ("how many", "number of", "count", "maximum attempts", "cgpa", "credits", "minimum marks")):
+            expected_answer_type = "number"
+        elif any(term in query_lower for term in ("when", "date", "deadline", "due date", "last date", "schedule")):
+            expected_answer_type = "date"
+        elif any(term in query_lower for term in ("who is", "who are", "hod", "head of", "dean", "principal", "warden", "issued")):
+            expected_answer_type = "person"
+
+        # Identify main subject for downstream reranking & evidence selection
+        query_subject = "general"
+        if "skill lab" in query_lower:
+            query_subject = "skill_lab"
+        elif "revaluation" in query_lower or "photocopy" in query_lower:
+            query_subject = "revaluation"
+        elif "change of branch" in query_lower or "branch change" in query_lower:
+            query_subject = "branch_change"
+        elif "attendance" in query_lower and any(t in query_lower for t in ("exam", "eligible", "eligibility", "minimum", "required", "percentage")):
+            query_subject = "exam_attendance_eligibility"
+            for cat in ("academic_regulations", "examination", "attendance_policies"):
+                if cat not in matched_categories:
+                    matched_categories.append(cat)
+        elif "placement" in query_lower:
+            query_subject = "placement_eligibility"
+        elif "hostel" in query_lower:
+            query_subject = "hostel_rules"
+        elif "library" in query_lower:
+            query_subject = "library_rules"
+        elif "fee" in query_lower or "tuition" in query_lower:
+            query_subject = "fee_rules"
+        elif "exam" in query_lower or "examination" in query_lower:
+            query_subject = "examination_rules"
+
+        step = f"Analyzed query intent: '{intent}' (subject: {query_subject}, answer_type: {expected_answer_type}, multi-hop: {is_multi_hop}, entities: {entities})"
 
         return {
             "query": resolved_query,
             "intent": intent,
+            "query_subject": query_subject,
+            "expected_answer_type": expected_answer_type,
+            "preferred_categories": matched_categories,
             "entities": entities,
             "is_multi_hop": is_multi_hop,
             "reasoning_steps": state.get("reasoning_steps", []) + [step]

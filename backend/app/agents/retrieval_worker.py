@@ -106,6 +106,8 @@ class RetrievalWorkerAgent:
                     document_category=category,
                     academic_year=state.get("academic_year"),
                     use_reranker=True,
+                    preferred_categories=state.get("preferred_categories"),
+                    expected_answer_type=state.get("expected_answer_type"),
                 )
             except Exception as exc:
                 logger.error("[RETRIEVAL] Technical retrieval failure: %s", type(exc).__name__)

@@ -46,6 +46,9 @@ class AgentState(TypedDict):
     document_category: Optional[str]
     academic_year: Optional[str]
     intent: str
+    query_subject: str
+    expected_answer_type: str
+    preferred_categories: List[str]
     entities: List[str]
     is_multi_hop: bool
     sub_queries: List[SubQuery]

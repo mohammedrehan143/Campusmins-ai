@@ -17,7 +17,8 @@ class VectorSearchResult:
         document_version: str,
         document_category: str,
         academic_year: str,
-        similarity_score: float
+        similarity_score: float,
+        document_status: str = "active",
     ):
         self.chunk_id = chunk_id
         self.document_id = document_id
@@ -29,6 +30,7 @@ class VectorSearchResult:
         self.document_category = document_category
         self.academic_year = academic_year
         self.similarity_score = similarity_score
+        self.document_status = document_status
 
 class VectorSearchEngine:
     """Semantic vector search using pgvector or local cosine similarity."""
@@ -58,10 +60,13 @@ class VectorSearchEngine:
     ) -> List[VectorSearchResult]:
         query_embedding = self.embedder.generate_embedding(query, task_type="retrieval_query")
 
-        # Query all active indexed chunks
+        # Query all non-archived indexed chunks
         query_builder = db.query(DocumentChunk, Document).join(
             Document, Document.id == DocumentChunk.document_id
-        ).filter(Document.processing_status == "indexed")
+        ).filter(
+            Document.processing_status == "indexed",
+            Document.status != "archived",
+        )
 
         if department_id:
             query_builder = query_builder.filter(Document.department_id == department_id)
@@ -90,7 +95,8 @@ class VectorSearchEngine:
                 document_version=doc.version or "1.0",
                 document_category=doc.document_category,
                 academic_year=doc.academic_year,
-                similarity_score=sim
+                similarity_score=sim,
+                document_status=doc.status or "active",
             ))
 
         scored_results.sort(key=lambda x: x.similarity_score, reverse=True)

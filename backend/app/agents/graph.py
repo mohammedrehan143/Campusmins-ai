@@ -5,6 +5,7 @@ from app.agents.state import AgentState
 from app.agents.understanding import QueryUnderstandingAgent
 from app.agents.planner import QueryPlanningAgent
 from app.agents.retrieval_worker import RetrievalWorkerAgent
+from app.agents.evidence_selector import EvidenceSelectionAgent
 from app.agents.reasoning import ReasoningAgent
 from app.agents.policy_checker import PolicyComparisonAgent
 from app.agents.verification import VerificationAgent
@@ -87,6 +88,7 @@ class CampusMindAgentWorkflow:
         graph.add_node("respond_conversational", self._respond_conversational)
         graph.add_node("plan", QueryPlanningAgent.execute)
         graph.add_node("retrieve", retrieval_worker.execute)
+        graph.add_node("select_evidence", EvidenceSelectionAgent.execute)
         graph.add_node("reason", ReasoningAgent.execute)
         graph.add_node("check_policy", PolicyComparisonAgent.execute)
         graph.add_node("verify", VerificationAgent.execute)
@@ -104,7 +106,8 @@ class CampusMindAgentWorkflow:
         )
         graph.add_edge("respond_conversational", END)
         graph.add_edge("plan", "retrieve")
-        graph.add_edge("retrieve", "reason")
+        graph.add_edge("retrieve", "select_evidence")
+        graph.add_edge("select_evidence", "reason")
         graph.add_edge("reason", "check_policy")
         graph.add_edge("check_policy", "verify")
         graph.add_edge("verify", "compose")
@@ -127,6 +130,9 @@ class CampusMindAgentWorkflow:
             "document_category": document_category,
             "academic_year": academic_year,
             "intent": "policy_inquiry",
+            "query_subject": "general",
+            "expected_answer_type": "rule",
+            "preferred_categories": [],
             "entities": [],
             "is_multi_hop": False,
             "sub_queries": [],

@@ -25,7 +25,9 @@ class HybridRetrievalEngine:
         department_id: Optional[str] = None,
         document_category: Optional[str] = None,
         academic_year: Optional[str] = None,
-        use_reranker: bool = True
+        use_reranker: bool = True,
+        preferred_categories: Optional[List[str]] = None,
+        expected_answer_type: Optional[str] = None,
     ) -> List[FusedSearchResult]:
 
         # 1. Semantic Vector Search
@@ -77,7 +79,9 @@ class HybridRetrievalEngine:
             final_results = self.reranker.rerank(
                 query=query,
                 candidates=fused_candidates,
-                top_k=top_k
+                top_k=top_k,
+                preferred_categories=preferred_categories,
+                expected_answer_type=expected_answer_type,
             )
         else:
             final_results = fused_candidates[:top_k]

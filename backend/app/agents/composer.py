@@ -27,9 +27,12 @@ class ResponseComposerAgent:
 
         if not state.get("verification_passed", True):
             raw_abstention = state.get("final_answer") or ""
-            default_abstention = "I couldn't find the exact rule in the available college documents. Please check with your department or examination section."
-            if not raw_abstention or raw_abstention.startswith("I couldn't find sufficient information"):
-                answer = default_abstention
+            if state.get("query_subject") == "exam_attendance_eligibility" and (
+                not raw_abstention or raw_abstention.startswith("I couldn't find sufficient information")
+            ):
+                answer = "I couldn't find the exact examination attendance requirement in the available college documents. Please check the latest academic regulations or contact the examination section."
+            elif not raw_abstention or raw_abstention.startswith("I couldn't find sufficient information"):
+                answer = "I couldn't find the exact rule in the available college documents. Please check with your department or examination section."
             else:
                 answer = raw_abstention
             if citations:
