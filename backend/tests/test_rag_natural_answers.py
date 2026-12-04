@@ -184,7 +184,7 @@ def test_knowledge_gap_created_for_missing_info_but_not_greeting_or_error(client
 
     gaps = db_session.query(KnowledgeGap).all()
     assert len(gaps) == 1
-    assert gaps[0].status == "open"
+    assert gaps[0].status == "pending"
     assert gaps[0].admin_notified is True
 
     # 10. Casual greeting does NOT create a KnowledgeGap

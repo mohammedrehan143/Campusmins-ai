@@ -13,7 +13,8 @@ import {
   Users,
   Server,
   RefreshCw,
-  Database
+  Database,
+  HelpCircle
 } from 'lucide-react';
 import { api } from '@/lib/api';
 
@@ -58,6 +59,13 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              href="/admin/knowledge-gaps"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm bg-[#191919] border border-[#FFD700]/50 text-xs font-semibold text-[#FFD700] hover:bg-[#FFD700]/10 transition"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              Knowledge Gap Queue
+            </Link>
             <Link
               href="/chat"
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm bg-[#FFD700] text-xs font-semibold text-[#000000] hover:bg-[#FFE44D] transition"
@@ -202,6 +210,32 @@ export default function AdminDashboardPage() {
                     <span className="text-[#B8B8B8]">Failed Ingestion Jobs</span>
                     <span className="font-bold text-[#F5F5F5] px-2 py-0.5 rounded bg-[#111111] border border-[#303030]">
                       {analytics?.documents?.failed || 0}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-sm bg-[#191919] border border-[#303030] flex items-center justify-between">
+                    <span className="text-[#B8B8B8]">Missing Embeddings</span>
+                    <span className="font-bold text-[#F5F5F5] px-2 py-0.5 rounded bg-[#111111] border border-[#303030]">
+                      {analytics?.documents?.missing_embeddings || 0}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-sm bg-[#191919] border border-[#303030] flex items-center justify-between">
+                    <span className="text-[#B8B8B8]">Queued / Reprocessing Docs</span>
+                    <span className="font-bold text-[#F5F5F5] px-2 py-0.5 rounded bg-[#111111] border border-[#303030]">
+                      {analytics?.documents?.processing || 0}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-sm bg-[#191919] border border-[#303030] flex items-center justify-between">
+                    <span className="text-[#B8B8B8]">Retrieval Success Rate</span>
+                    <span className="font-bold text-emerald-400">
+                      {analytics?.conversations?.retrieval_success_rate ?? 100}%
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-sm bg-[#191919] border border-[#303030] flex items-center justify-between">
+                    <span className="text-[#B8B8B8]">Latest Eval Faithfulness</span>
+                    <span className="font-bold text-[#FFD700]">
+                      {analytics?.latest_evaluation?.metrics?.avg_faithfulness !== undefined
+                        ? `${(analytics.latest_evaluation.metrics.avg_faithfulness * 100).toFixed(1)}%`
+                        : 'Not run yet'}
                     </span>
                   </div>
                   <div className="p-3 rounded-sm bg-[#191919] border border-[#303030] flex items-center justify-between">

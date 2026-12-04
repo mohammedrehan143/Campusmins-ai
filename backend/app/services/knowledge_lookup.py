@@ -32,7 +32,9 @@ class BmsitKnowledgeLookup:
         "helicopter", "terrace", "revaluation", "photocopy", "supple",
         "supplementary", "skill lab", "allocation", "curfew", "warden",
         "compare", "comparison", "conflict", "vs", "difference",
-        "hod", "head",
+        "hod", "head", "membership", "alumni", "dress", "fine", "fines",
+        "metro", "cryptocurrency", "wallet", "swimming", "pool",
+        "late", "return", "room", "rooms", "ia-1", "schedule",
     }
 
     _cache: Optional[List[Dict[str, Any]]] = None

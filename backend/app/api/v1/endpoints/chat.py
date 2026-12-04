@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.database.session import get_db
 from app.database.models import Conversation, Message, AnswerEvidence, Profile, KnowledgeGap
+from app.services.knowledge_gap_service import KnowledgeGapService
 from app.schemas.chat import ChatRequest, ChatResponse, ConversationResponse, MessageResponse, CitationItem
 from app.security.roles import get_current_user
 from app.agents.graph import CampusMindAgentWorkflow
@@ -78,33 +79,16 @@ def send_chat_message(
 
     # Record Knowledge Gap for unsupported institutional queries (never for greetings or retrieval errors)
     if answer_status == "unsupported" and agent_output.get("intent") != "conversational":
-        norm_query = " ".join(request.message.lower().split())[:500]
-        if norm_query:
-            existing_gap = (
-                db.query(KnowledgeGap)
-                .filter(KnowledgeGap.normalized_query == norm_query, KnowledgeGap.status == "open")
-                .first()
-            )
-            if existing_gap:
-                existing_gap.occurrence_count = (existing_gap.occurrence_count or 1) + 1
-                existing_gap.conversation_id = conv.id
-                existing_gap.missing_detail = final_answer
-                existing_gap.admin_notified = True
-            else:
-                db.add(KnowledgeGap(
-                    id=str(uuid.uuid4()),
-                    query=request.message,
-                    normalized_query=norm_query,
-                    missing_detail=final_answer,
-                    user_id=current_user.id,
-                    conversation_id=conv.id,
-                    status="open",
-                    occurrence_count=1,
-                    admin_notified=True,
-                ))
-            db.commit()
-        if "forwarded to the college administrator" not in final_answer.lower() and "forwarded this information gap" not in final_answer.lower():
-            final_answer = f"{final_answer}\n\nI've forwarded this information gap to the administrator for review."
+        KnowledgeGapService.record_gap(
+            db,
+            query=request.message,
+            missing_detail=final_answer,
+            user_id=current_user.id,
+            conversation_id=conv.id,
+            department_id=request.department_id or current_user.department_id,
+        )
+        if "forwarded to the" not in final_answer.lower() and "forwarded this information gap" not in final_answer.lower():
+            final_answer = f"{final_answer}\n\nYour question has been forwarded to the administrator for verification."
 
     # 4. Record Assistant Message
     assistant_msg = Message(

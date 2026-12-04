@@ -44,6 +44,10 @@ class StructuralChunker:
         return None
 
     @staticmethod
+    def _is_table_line(line: str) -> bool:
+        stripped = line.strip()
+        return (" | " in stripped) or stripped.startswith("|") or stripped.startswith("Row ")
+    @staticmethod
     def _token_estimate(text: str) -> int:
         return max(1, int(len(text.split()) * 1.3) + 1) if text.strip() else 0
 
@@ -90,15 +94,27 @@ class StructuralChunker:
                 nonlocal current_buffer, current_tokens, current_buffer_has_body, global_chunk_idx
                 chunk_text = "\n".join(current_buffer).strip()
                 if chunk_text:
-                    chunks.append(Chunk(
-                        content=chunk_text,
-                        chunk_index=global_chunk_idx,
-                        page_number=page.page_number,
-                        section_title=section,
-                        token_count=self._token_estimate(chunk_text),
-                        metadata={"page": page.page_number, "section": section},
-                    ))
-                    global_chunk_idx += 1
+                    token_est = self._token_estimate(chunk_text)
+                    # Merge tiny trailing fragment into previous chunk on the same page/section
+                    if (
+                        token_est < 20
+                        and chunks
+                        and chunks[-1].page_number == page.page_number
+                        and chunks[-1].section_title == section
+                        and chunks[-1].token_count + token_est <= int(self.target_chunk_size * 1.2)
+                    ):
+                        chunks[-1].content = f"{chunks[-1].content}\n{chunk_text}".strip()
+                        chunks[-1].token_count = self._token_estimate(chunks[-1].content)
+                    else:
+                        chunks.append(Chunk(
+                            content=chunk_text,
+                            chunk_index=global_chunk_idx,
+                            page_number=page.page_number,
+                            section_title=section,
+                            token_count=token_est,
+                            metadata={"page": page.page_number, "section": section},
+                        ))
+                        global_chunk_idx += 1
 
                 overlap_buffer: List[str] = []
                 overlap_tokens = 0

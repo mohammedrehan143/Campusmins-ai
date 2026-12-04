@@ -51,8 +51,15 @@ class KeywordSearchEngine:
         "year": ["years", "valid", "validity", "financial", "ay"],
         "eligible": ["eligibility", "criteria", "allowed", "minimum"],
         "eligibility": ["eligible", "criteria", "allowed", "minimum"],
-        "backlog": ["backlogs", "arrear", "arrears"],
-        "backlogs": ["backlog", "arrear", "arrears"],
+        "backlog": ["backlogs", "arrear", "arrears", "supplementary"],
+        "backlogs": ["backlog", "arrear", "arrears", "supplementary"],
+        "attendance": ["minimum", "shortage", "condonation", "eligibility", "required", "percentage", "detention"],
+        "medical": ["condonation", "shortage", "leave", "attendance", "certificate"],
+        "leave": ["medical", "condonation", "duty", "attendance"],
+        "sit": ["eligible", "eligibility", "appear", "write", "examination", "exam"],
+        "write": ["eligible", "eligibility", "appear", "examination", "exam"],
+        "fail": ["supplementary", "backlog", "arrear", "re-register", "reappear"],
+        "revaluation": ["photocopy", "re-evaluation", "answer", "scripts"],
     }
 
     def search(

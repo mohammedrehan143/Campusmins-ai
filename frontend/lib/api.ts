@@ -337,4 +337,132 @@ export const api = {
     }
     return res.json();
   },
+
+  async getKnowledgeGapStats() {
+    const res = await fetch(`${API_BASE_URL}/admin/knowledge-gaps/stats`, {
+      headers: { ...getAuthHeader() },
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorResponse(res, "Failed to load knowledge gap stats"));
+    }
+    return res.json();
+  },
+
+  async listKnowledgeGaps(params?: {
+    status?: string;
+    search?: string;
+    topic?: string;
+    department_id?: string;
+    page?: number;
+    page_size?: number;
+  }) {
+    const sp = new URLSearchParams();
+    if (params?.status && params.status !== "all") sp.set("status", params.status);
+    if (params?.search) sp.set("search", params.search);
+    if (params?.topic && params.topic !== "all") sp.set("topic", params.topic);
+    if (params?.department_id && params.department_id !== "all") sp.set("department_id", params.department_id);
+    if (params?.page) sp.set("page", String(params.page));
+    if (params?.page_size) sp.set("page_size", String(params.page_size));
+    const qs = sp.toString();
+    const res = await fetch(`${API_BASE_URL}/admin/knowledge-gaps${qs ? `?${qs}` : ""}`, {
+      headers: { ...getAuthHeader() },
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorResponse(res, "Failed to load knowledge gaps"));
+    }
+    return res.json();
+  },
+
+  async getKnowledgeGapDetail(gapId: string) {
+    const res = await fetch(`${API_BASE_URL}/admin/knowledge-gaps/${gapId}`, {
+      headers: { ...getAuthHeader() },
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorResponse(res, "Failed to load knowledge gap details"));
+    }
+    return res.json();
+  },
+
+  async updateKnowledgeGapStatus(gapId: string, status: string, note?: string) {
+    const res = await fetch(`${API_BASE_URL}/admin/knowledge-gaps/${gapId}/status`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeader(),
+      },
+      body: JSON.stringify({ status, note }),
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorResponse(res, "Failed to update status"));
+    }
+    return res.json();
+  },
+
+  async addKnowledgeGapNote(gapId: string, note: string) {
+    const res = await fetch(`${API_BASE_URL}/admin/knowledge-gaps/${gapId}/notes`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeader(),
+      },
+      body: JSON.stringify({ note }),
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorResponse(res, "Failed to add note"));
+    }
+    return res.json();
+  },
+
+  async uploadKnowledgeGapDocument(gapId: string, formData: FormData) {
+    const res = await fetch(`${API_BASE_URL}/admin/knowledge-gaps/${gapId}/upload-document`, {
+      method: "POST",
+      headers: { ...getAuthHeader() },
+      body: formData,
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorResponse(res, "Failed to upload document"));
+    }
+    return res.json();
+  },
+
+  async verifyKnowledgeGap(gapId: string) {
+    const res = await fetch(`${API_BASE_URL}/admin/knowledge-gaps/${gapId}/verify`, {
+      method: "POST",
+      headers: { ...getAuthHeader() },
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorResponse(res, "Verification failed"));
+    }
+    return res.json();
+  },
+
+  async resolveKnowledgeGap(gapId: string, resolutionNotes?: string) {
+    const res = await fetch(`${API_BASE_URL}/admin/knowledge-gaps/${gapId}/resolve`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeader(),
+      },
+      body: JSON.stringify({ resolution_notes: resolutionNotes || null }),
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorResponse(res, "Failed to resolve knowledge gap"));
+    }
+    return res.json();
+  },
+
+  async rejectKnowledgeGap(gapId: string, rejectionReason: string) {
+    const res = await fetch(`${API_BASE_URL}/admin/knowledge-gaps/${gapId}/reject`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeader(),
+      },
+      body: JSON.stringify({ rejection_reason: rejectionReason }),
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorResponse(res, "Failed to reject knowledge gap"));
+    }
+    return res.json();
+  },
 };

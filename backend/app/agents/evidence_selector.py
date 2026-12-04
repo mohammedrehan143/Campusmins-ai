@@ -24,11 +24,20 @@ class EvidenceSelectionAgent:
         "re-evaluation",
     )
 
-    @staticmethod
-    def _token_set(text: str) -> Set[str]:
+    STOPWORDS = {
+        "what", "when", "where", "who", "whom", "whose", "which", "why", "how",
+        "is", "are", "was", "were", "am", "be", "been", "being", "the", "for",
+        "a", "an", "on", "in", "at", "to", "of", "and", "or", "can", "could",
+        "should", "would", "does", "do", "did", "have", "has", "had", "this",
+        "that", "these", "those", "from", "with", "about", "into", "exact",
+        "please", "explain", "tell", "give", "context", "it",
+    }
+
+    @classmethod
+    def _token_set(cls, text: str) -> Set[str]:
         return {
             t for t in re.findall(r"[\w]+", (text or "").casefold())
-            if len(t) > 2
+            if len(t) > 2 and t not in cls.STOPWORDS
         }
 
     @classmethod
@@ -92,6 +101,17 @@ class EvidenceSelectionAgent:
             if cls._matches_narrow_unrelated_circular(query_lower, title_section):
                 rejected_reasons.append(f"{ev.get('chunk_id')}:unrelated_circular")
                 continue
+
+            # 2b. For specific multi-term queries (>= 4 non-stopword query tokens), require at least
+            #     2 matching query tokens in the chunk+title so a single incidental keyword
+            #     (e.g. 'tuition' in 'cryptocurrency wallet for tuition') doesn't cause false positives.
+            base_query = query.split("(context:")[0].strip()
+            q_tokens = cls._token_set(base_query)
+            if len(q_tokens) >= 4 and intent != "policy_comparison":
+                ev_tokens = cls._token_set(f"{title_section} {content_lower}")
+                if len(q_tokens.intersection(ev_tokens)) < 2:
+                    rejected_reasons.append(f"{ev.get('chunk_id')}:insufficient_topic_overlap")
+                    continue
 
             # 3. For general exam attendance eligibility, ensure evidence actually relates to
             #    attendance requirements/percentages rather than unrelated schedules or circulars.

@@ -118,11 +118,13 @@ class RetrievalWorkerAgent:
                 }
 
             for result in results:
-                existing = all_evidences.get(result.chunk_id)
+                cid = str(result.chunk_id)
+                did = str(result.document_id)
+                existing = all_evidences.get(cid)
                 if existing is None:
-                    all_evidences[result.chunk_id] = {
-                        "chunk_id": result.chunk_id,
-                        "document_id": result.document_id,
+                    all_evidences[cid] = {
+                        "chunk_id": cid,
+                        "document_id": did,
                         "content": result.content,
                         "page_number": result.page_number,
                         "section_title": result.section_title,
@@ -210,7 +212,7 @@ class RetrievalWorkerAgent:
             relevant_evidence,
             key=lambda evidence: (-evidence["query_hits"], -evidence["score"], evidence["chunk_id"]),
         )[:10]
-        document_ids = sorted({evidence["document_id"] for evidence in evidence_list})
+        document_ids = sorted({str(evidence["document_id"]) for evidence in evidence_list})
         if document_ids:
             from app.database.models import Document, DocumentChunk
             docs_meta = {

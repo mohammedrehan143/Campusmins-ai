@@ -5,6 +5,19 @@ from app.agents.state import AgentState
 class QueryUnderstandingAgent:
     """Agent 1: Understands user intent, extracts academic entities, and flags multi-hop needs."""
 
+    SPELLING_CORRECTIONS = {
+        "attendence": "attendance",
+        "examinaton": "examination",
+        "eligiblity": "eligibility",
+        "scholorship": "scholarship",
+        "hostle": "hostel",
+        "librery": "library",
+        "placemnt": "placement",
+        "condonaton": "condonation",
+        "timtable": "timetable",
+        "revaluaton": "revaluation",
+    }
+
     ACADEMIC_CATEGORIES = {
         "attendance": "academic_regulations",
         "att": "academic_regulations",
@@ -129,8 +142,15 @@ class QueryUnderstandingAgent:
         return None
 
     @classmethod
+    def _normalize_spelling(cls, text: str) -> str:
+        def repl(match):
+            word = match.group(0)
+            return cls.SPELLING_CORRECTIONS.get(word.lower(), word)
+        return re.sub(r"\b[a-zA-Z]+\b", repl, text)
+
+    @classmethod
     def execute(cls, state: AgentState) -> Dict[str, Any]:
-        query = state["query"].strip()
+        query = cls._normalize_spelling(state["query"].strip())
         query_lower = query.lower()
         history = state.get("conversation_history") or []
         

@@ -59,12 +59,21 @@ def test_knowledge_gap_insert_query_and_admin_endpoints(client, admin_headers, s
 
     gaps_list = client.get("/api/v1/admin/knowledge-gaps", headers=admin_headers)
     assert gaps_list.status_code == 200
-    assert any(g["id"] == fetched.id and g["occurrence_count"] == 2 for g in gaps_list.json())
+    items = gaps_list.json()["items"]
+    assert any(g["id"] == fetched.id and g["occurrence_count"] == 2 for g in items)
 
     patch_res = client.patch(
         f"/api/v1/admin/knowledge-gaps/{fetched.id}",
         headers=admin_headers,
-        json={"status": "resolved"},
+        json={"status": "under_review"},
     )
     assert patch_res.status_code == 200
-    assert patch_res.json()["status"] == "resolved"
+    assert patch_res.json()["status"] == "under_review"
+
+    # Resolving without a verified document must be rejected
+    resolve_fail = client.patch(
+        f"/api/v1/admin/knowledge-gaps/{fetched.id}",
+        headers=admin_headers,
+        json={"status": "resolved"},
+    )
+    assert resolve_fail.status_code == 400

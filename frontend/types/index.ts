@@ -165,3 +165,105 @@ export interface EvaluationRun {
   };
   created_at: string;
 }
+
+export type KnowledgeGapStatus =
+  | 'pending'
+  | 'under_review'
+  | 'document_uploaded'
+  | 'resolved'
+  | 'rejected';
+
+export interface KnowledgeGapNote {
+  id: string;
+  note: string;
+  author_id: string;
+  author_email?: string | null;
+  created_at: string;
+}
+
+export interface KnowledgeGapHistoryItem {
+  action: string;
+  from_status?: string | null;
+  to_status: string;
+  actor_id?: string | null;
+  actor_email?: string | null;
+  note?: string;
+  timestamp: string;
+}
+
+export interface KnowledgeGapVerificationResult {
+  verified: boolean;
+  document_id?: string;
+  document_title?: string;
+  matched_chunks?: number;
+  evidence_snippets?: Array<{
+    document_title?: string;
+    page_number?: number | null;
+    section_title?: string | null;
+    snippet?: string;
+    score?: number;
+  }>;
+  reason?: string;
+  verified_at?: string;
+}
+
+export interface KnowledgeGapLinkedDocument {
+  id: string;
+  title: string;
+  file_name: string;
+  file_type: string;
+  processing_status: string;
+  chunk_count?: number;
+  error_message?: string | null;
+}
+
+export interface KnowledgeGapItem {
+  id: string;
+  query: string;
+  normalized_query: string;
+  detected_topic: string;
+  department_id?: string | null;
+  department_name?: string | null;
+  missing_detail?: string | null;
+  question_variations: string[];
+  user_id?: string | null;
+  user_email?: string | null;
+  conversation_id?: string | null;
+  conversation_title?: string | null;
+  status: KnowledgeGapStatus;
+  occurrence_count: number;
+  admin_notified: boolean;
+  admin_notes: KnowledgeGapNote[];
+  document_id?: string | null;
+  document?: KnowledgeGapLinkedDocument | null;
+  verification_result?: KnowledgeGapVerificationResult | null;
+  resolution_notes?: string | null;
+  rejection_reason?: string | null;
+  resolved_by?: string | null;
+  resolved_at?: string | null;
+  activity_history: KnowledgeGapHistoryItem[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface KnowledgeGapStats {
+  total: number;
+  pending: number;
+  under_review: number;
+  document_uploaded: number;
+  resolved: number;
+  rejected: number;
+  top_topics: Array<{
+    topic: string;
+    count: number;
+    total_occurrences: number;
+  }>;
+}
+
+export interface KnowledgeGapListResponse {
+  items: KnowledgeGapItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}

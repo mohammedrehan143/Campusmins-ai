@@ -17,7 +17,8 @@ import {
   Menu,
   X,
   ChevronRight,
-  CheckCircle2
+  CheckCircle2,
+  HelpCircle
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import './globals.css';
@@ -116,6 +117,7 @@ export default function RootLayout({
     { href: '/policies', label: 'Policy Intelligence', desc: 'Audit & detect conflicts', icon: Scale, hideForStudent: true },
     { href: '/evaluation', label: 'Evaluation Lab', desc: 'Benchmark retrieval & citations', icon: BarChart3, hideForStudent: true },
     { href: '/admin', label: 'Admin', desc: 'Manage access & system settings', icon: ShieldCheck, hideForStudent: true },
+    { href: '/admin/knowledge-gaps', label: 'Knowledge Gaps', desc: 'Review unanswered student queries', icon: HelpCircle, hideForStudent: true },
   ];
   const navLinks = role === 'student'
     ? allNavLinks.filter((link) => !link.hideForStudent)
