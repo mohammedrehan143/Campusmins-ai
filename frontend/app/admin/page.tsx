@@ -43,13 +43,13 @@ export default function AdminDashboardPage() {
   };
 
   return (
-    <div className="flex-1 bg-[#050505] text-[#F5F5F5]">
+    <div className="flex-1 bg-[#000000] text-[#F5F5F5]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-8">
         {/* Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-[#303030]">
           <div>
             <h1 className="text-2xl font-bold text-[#F5F5F5] tracking-tight flex items-center gap-2">
-              <ShieldCheck className="h-6 w-6 text-[#D6B65A]" />
+              <ShieldCheck className="h-6 w-6 text-[#FFD700]" />
               Institutional Administration & Ingestion Monitor
             </h1>
             <p className="text-xs sm:text-sm text-[#B8B8B8] mt-1">
@@ -60,16 +60,16 @@ export default function AdminDashboardPage() {
           <div className="flex items-center gap-2">
             <Link
               href="/chat"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm bg-[#D6B65A] text-xs font-semibold text-[#050505] hover:bg-[#E8CA75] transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm bg-[#FFD700] text-xs font-semibold text-[#000000] hover:bg-[#FFE44D] transition"
             >
               <MessageSquare className="h-3.5 w-3.5" />
               Open Admin Chat
             </Link>
             <button
               onClick={loadDashboard}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm bg-[#191919] border border-[#303030] text-xs font-semibold text-[#F5F5F5] hover:border-[#E8CA75]/60 hover:text-[#E8CA75] transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm bg-[#191919] border border-[#303030] text-xs font-semibold text-[#F5F5F5] hover:border-[#FFE44D]/60 hover:text-[#FFE44D] transition"
             >
-              <RefreshCw className="h-3.5 w-3.5 text-[#D6B65A]" />
+              <RefreshCw className="h-3.5 w-3.5 text-[#FFD700]" />
               Refresh Metrics
             </button>
           </div>
@@ -91,7 +91,7 @@ export default function AdminDashboardPage() {
                     </span>
                   </div>
                 </div>
-                <div className="h-10 w-10 rounded-sm bg-[#D6B65A]/15 border border-[#D6B65A]/30 flex items-center justify-center text-[#D6B65A]">
+                <div className="h-10 w-10 rounded-sm bg-[#FFD700]/15 border border-[#FFD700]/30 flex items-center justify-center text-[#FFD700]">
                   <FileCheck className="h-5 w-5" />
                 </div>
               </div>
@@ -104,7 +104,7 @@ export default function AdminDashboardPage() {
                     <span className="text-xs font-normal text-[#858585] ml-1.5">chunks</span>
                   </div>
                 </div>
-                <div className="h-10 w-10 rounded-sm bg-[#D6B65A]/15 border border-[#D6B65A]/30 flex items-center justify-center text-[#D6B65A]">
+                <div className="h-10 w-10 rounded-sm bg-[#FFD700]/15 border border-[#FFD700]/30 flex items-center justify-center text-[#FFD700]">
                   <Layers className="h-5 w-5" />
                 </div>
               </div>
@@ -117,7 +117,7 @@ export default function AdminDashboardPage() {
                     <span className="text-xs font-normal text-[#858585] ml-1.5">ms</span>
                   </div>
                 </div>
-                <div className="h-10 w-10 rounded-sm bg-[#D6B65A]/15 border border-[#D6B65A]/30 flex items-center justify-center text-[#D6B65A]">
+                <div className="h-10 w-10 rounded-sm bg-[#FFD700]/15 border border-[#FFD700]/30 flex items-center justify-center text-[#FFD700]">
                   <Clock className="h-5 w-5" />
                 </div>
               </div>
@@ -130,7 +130,7 @@ export default function AdminDashboardPage() {
                     <span className="text-xs font-normal text-[#858585] ml-1.5">/ 5.0</span>
                   </div>
                 </div>
-                <div className="h-10 w-10 rounded-sm bg-[#D6B65A]/15 border border-[#D6B65A]/30 flex items-center justify-center text-[#D6B65A]">
+                <div className="h-10 w-10 rounded-sm bg-[#FFD700]/15 border border-[#FFD700]/30 flex items-center justify-center text-[#FFD700]">
                   <Star className="h-5 w-5" />
                 </div>
               </div>
@@ -140,7 +140,7 @@ export default function AdminDashboardPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="p-6 rounded-sm bg-[#111111] border border-[#303030] space-y-4">
                 <h2 className="text-sm font-bold text-[#F5F5F5] uppercase tracking-wider flex items-center gap-2">
-                  <Server className="h-4 w-4 text-[#D6B65A]" />
+                  <Server className="h-4 w-4 text-[#FFD700]" />
                   Backend & Retrieval Infrastructure
                 </h2>
 
@@ -166,7 +166,7 @@ export default function AdminDashboardPage() {
                   </div>
                   <div className="flex items-center justify-between p-2.5 rounded-sm bg-[#191919] border border-[#303030]">
                     <span className="text-[#B8B8B8] font-medium">Active AI Provider</span>
-                    <span className="font-semibold text-[#D6B65A]">{health?.ai_provider?.toUpperCase() || 'GEMINI'}</span>
+                    <span className="font-semibold text-[#FFD700]">{health?.ai_provider?.toUpperCase() || 'GEMINI'}</span>
                   </div>
                   <div className="flex items-center justify-between p-2.5 rounded-sm bg-[#191919] border border-[#303030]">
                     <span className="text-[#B8B8B8] font-medium">LLM Model</span>
@@ -181,14 +181,14 @@ export default function AdminDashboardPage() {
 
               <div className="p-6 rounded-sm bg-[#111111] border border-[#303030] space-y-4">
                 <h2 className="text-sm font-bold text-[#F5F5F5] uppercase tracking-wider flex items-center gap-2">
-                  <Database className="h-4 w-4 text-[#D6B65A]" />
+                  <Database className="h-4 w-4 text-[#FFD700]" />
                   Document Processing Health
                 </h2>
 
                 <div className="space-y-3 text-xs">
                   <div className="p-3 rounded-sm bg-[#191919] border border-[#303030] flex items-center justify-between">
                     <span className="text-[#B8B8B8]">Pending Policy Review Items</span>
-                    <span className="font-bold text-[#D6B65A] px-2 py-0.5 rounded bg-[#D6B65A]/15 border border-[#D6B65A]/30">
+                    <span className="font-bold text-[#FFD700] px-2 py-0.5 rounded bg-[#FFD700]/15 border border-[#FFD700]/30">
                       {analytics?.policy_governance?.pending_conflicts || 0}
                     </span>
                   </div>

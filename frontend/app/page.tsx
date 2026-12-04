@@ -41,6 +41,43 @@ export default function StudentCommandCentre() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  // Left-to-right typing animation state
+  const fullHeadline = 'Accurate, evidence-grounded answers across all college documents.';
+  const fullSubtitle =
+    'CampusMind AI turns academic regulations, placement policies, exam circulars, and handbooks into an auditable, multi-hop reasoning knowledge platform with page-level citations.';
+  const [typedHeadlineLen, setTypedHeadlineLen] = useState(0);
+  const [typedSubtitleLen, setTypedSubtitleLen] = useState(0);
+
+  useEffect(() => {
+    const headlineTimer = setInterval(() => {
+      setTypedHeadlineLen((prev) => {
+        if (prev >= fullHeadline.length) {
+          clearInterval(headlineTimer);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 22);
+
+    const subtitleDelay = setTimeout(() => {
+      const subTimer = setInterval(() => {
+        setTypedSubtitleLen((prev) => {
+          if (prev >= fullSubtitle.length) {
+            clearInterval(subTimer);
+            return prev;
+          }
+          return prev + 2;
+        });
+      }, 14);
+      return () => clearInterval(subTimer);
+    }, 550);
+
+    return () => {
+      clearInterval(headlineTimer);
+      clearTimeout(subtitleDelay);
+    };
+  }, []);
+
   useEffect(() => {
     let active = true;
     async function loadDashboard() {
@@ -95,62 +132,166 @@ export default function StudentCommandCentre() {
     'Summarize the recently uploaded circulars',
   ];
 
+  const typedHeadline = fullHeadline.slice(0, typedHeadlineLen);
+  const isHeadlineDone = typedHeadlineLen >= fullHeadline.length;
+  const typedSubtitle = fullSubtitle.slice(0, typedSubtitleLen);
+  const isSubtitleDone = typedSubtitleLen >= fullSubtitle.length;
+
+  // Split typed headline into the 3 visual lines matching the hero layout
+  const seg1End = 'Accurate, evidence-grounded '.length;
+  const seg2End = 'Accurate, evidence-grounded answers across '.length;
+  const seg3End = 'Accurate, evidence-grounded answers across all college '.length;
+
+  const line1 = typedHeadline.slice(0, seg1End);
+  const line2Prefix = typedHeadline.slice(seg1End, seg2End);
+  const line2Muted = typedHeadline.slice(seg2End, seg3End);
+  const line3 = typedHeadline.slice(seg3End);
+
   return (
-    <div className="flex-1 bg-[#050505] text-[#F5F5F5]">
-      {/* Hero: Ask CampusMind */}
-      <section className="border-b border-[#303030] bg-[#0B0B0B]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D6B65A]/15 border border-[#D6B65A]/35 text-[#D6B65A] text-xs font-medium mb-4">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>BMS Institute of Technology &amp; Management — Student Command Centre</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#F5F5F5]">
-              Ask CampusMind anything about BMSIT&amp;M
-            </h1>
-            <p className="mt-3 text-sm sm:text-base text-[#B8B8B8] leading-relaxed">
-              Verified answers from official college circulars, autonomous regulations, examination guidelines, and placement rules—with exact PDF page citations.
-            </p>
+    <div className="flex-1 bg-[#000000] text-[#F5F5F5]">
+      {/* Hero: Full-bleed dark light-wave background matching reference */}
+      <section
+        className="relative min-h-[calc(100vh-4rem)] flex flex-col justify-between border-b border-[#303030] bg-[#000000] bg-cover bg-center bg-no-repeat overflow-hidden"
+        style={{ backgroundImage: "url('/hero-bg.png')" }}
+      >
+        <div className="absolute inset-0 bg-gradient-to-b from-[#000000]/40 via-transparent to-[#000000]/90 pointer-events-none" />
 
-            {/* Central Ask Bar */}
-            <form onSubmit={handleAskSubmit} className="mt-6">
-              <div className="flex flex-col sm:flex-row gap-2.5 p-2 rounded-sm bg-[#191919] border border-[#303030] focus-within:border-[#D6B65A] transition">
-                <div className="flex items-center gap-2.5 flex-1 px-3">
-                  <Search className="h-4 w-4 text-[#858585] shrink-0" />
-                  <input
-                    type="text"
-                    value={question}
-                    onChange={(e) => setQuestion(e.target.value)}
-                    placeholder="Ask about attendance, CIE/SEE exams, placements, NSS/NCMC, or hostel rules..."
-                    className="w-full bg-transparent text-sm text-[#F5F5F5] placeholder-[#858585] focus:outline-none py-2"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-sm bg-[#D6B65A] hover:bg-[#E8CA75] text-[#050505] text-sm font-semibold transition shrink-0"
-                >
-                  <MessageSquare className="h-4 w-4" />
-                  <span>Ask CampusMind</span>
-                </button>
-              </div>
-            </form>
-
-            {/* Quick Prompts */}
-            <div className="mt-4 flex flex-wrap gap-2">
-              {quickPrompts.map((prompt) => (
-                <Link
-                  key={prompt}
-                  href={`/chat?q=${encodeURIComponent(prompt)}`}
-                  className="text-xs px-3 py-1.5 rounded-sm bg-[#111111] border border-[#303030] text-[#B8B8B8] hover:text-[#E8CA75] hover:border-[#E8CA75]/60 transition"
-                >
-                  {prompt}
-                </Link>
-              ))}
-            </div>
+        <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-20 pb-10 flex-1 flex flex-col items-center justify-center text-center">
+          {/* Top Pill Badge */}
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#111111]/85 border border-[#303030] text-[#F5F5F5] text-xs font-serif italic tracking-wide mb-8 shadow-lg">
+            <Sparkles className="h-3.5 w-3.5 text-[#FFD700]" />
+            <span>Agentic College Knowledge Intelligence Platform</span>
           </div>
 
-          {/* Live System Telemetry Strip */}
-          <div className="mt-10 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {/* Left-to-Right Typing Serif Headline */}
+          <h1 className="font-serif italic text-4xl sm:text-5xl md:text-6xl lg:text-[4.25rem] font-medium tracking-tight leading-[1.1] text-[#F5F5F5] max-w-4xl min-h-[10.5rem] sm:min-h-[12.5rem]">
+            <span>{line1}</span>
+            {typedHeadlineLen > seg1End && <br />}
+            <span>{line2Prefix}</span>
+            <span className="text-[#858585]">{line2Muted}</span>
+            {typedHeadlineLen > seg3End && <br />}
+            <span className="relative inline-block">
+              <span>{line3}</span>
+              {isHeadlineDone && (
+                <svg
+                  viewBox="0 0 260 16"
+                  fill="none"
+                  className="absolute -bottom-2 left-0 w-full h-3 text-[#F5F5F5]"
+                  preserveAspectRatio="none"
+                >
+                  <path
+                    d="M3 11C65 4 195 3 257 9"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              )}
+            </span>
+            {!isHeadlineDone && (
+              <span className="inline-block w-[2px] h-[0.9em] bg-[#FFD700] ml-1 align-middle animate-pulse" />
+            )}
+          </h1>
+
+          {/* Left-to-Right Typing Subtitle */}
+          <p className="mt-7 font-serif italic text-sm sm:text-base md:text-lg text-[#B8B8B8] leading-relaxed max-w-2xl min-h-[3.5rem]">
+            {typedSubtitle}
+            {isHeadlineDone && !isSubtitleDone && (
+              <span className="inline-block w-[2px] h-[1em] bg-[#FFD700] ml-0.5 align-middle animate-pulse" />
+            )}
+          </p>
+
+          {/* 3 Centered CTA Pill Buttons */}
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
+            <Link
+              href="/chat"
+              className="inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-[#F5F5F5] hover:bg-[#FFE44D] text-[#000000] font-serif italic font-semibold text-sm transition shadow-[0_0_28px_rgba(245,245,245,0.28)]"
+            >
+              <MessageSquare className="h-4 w-4" />
+              <span>Launch AI Chat</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+
+            <a
+              href="#repository"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#111111]/85 border border-[#303030] text-[#F5F5F5] hover:border-[#FFE44D]/60 hover:text-[#FFE44D] font-serif italic text-sm transition"
+            >
+              <BookOpen className="h-4 w-4 text-[#B8B8B8]" />
+              <span>Explore Repository</span>
+            </a>
+
+            <Link
+              href="/policies"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#111111]/85 border border-[#303030] text-[#F5F5F5] hover:border-[#FFE44D]/60 hover:text-[#FFE44D] font-serif italic text-sm transition"
+            >
+              <Scale className="h-4 w-4 text-[#B8B8B8]" />
+              <span>Policy Auditing</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* Bottom Feature Strip */}
+        <div className="relative z-10 max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 pb-8">
+          <div className="pt-6 border-t border-[#303030]/80 grid grid-cols-2 lg:grid-cols-4 gap-4 text-xs sm:text-sm font-serif italic text-[#B8B8B8]">
+            <div className="flex items-center justify-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-[#F5F5F5] shrink-0" />
+              <span>Zero Hallucination Policy</span>
+            </div>
+            <div className="flex items-center justify-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-[#F5F5F5] shrink-0" />
+              <span>Page-Level Provenance</span>
+            </div>
+            <div className="flex items-center justify-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-[#F5F5F5] shrink-0" />
+              <span>Multi-Hop Reasoning</span>
+            </div>
+            <div className="flex items-center justify-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-[#F5F5F5] shrink-0" />
+              <span>Audit-Ready Conflict Flagging</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Ask Bar & Live Command Centre Grid */}
+      <section id="repository" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+        {/* Quick Search & Telemetry */}
+        <div className="p-6 rounded-sm bg-[#0B0B0B] border border-[#303030] space-y-6">
+          <form onSubmit={handleAskSubmit}>
+            <div className="flex flex-col sm:flex-row gap-2.5 p-2 rounded-sm bg-[#191919] border border-[#303030] focus-within:border-[#FFD700] transition">
+              <div className="flex items-center gap-2.5 flex-1 px-3">
+                <Search className="h-4 w-4 text-[#858585] shrink-0" />
+                <input
+                  type="text"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  placeholder="Ask about attendance, CIE/SEE exams, placements, NSS/NCMC, or hostel rules..."
+                  className="w-full bg-transparent text-sm text-[#F5F5F5] placeholder-[#858585] focus:outline-none py-2"
+                />
+              </div>
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-sm bg-[#FFD700] hover:bg-[#FFE44D] text-[#000000] text-sm font-semibold transition shrink-0"
+              >
+                <MessageSquare className="h-4 w-4" />
+                <span>Ask CampusMind</span>
+              </button>
+            </div>
+          </form>
+
+          <div className="flex flex-wrap gap-2">
+            {quickPrompts.map((prompt) => (
+              <Link
+                key={prompt}
+                href={`/chat?q=${encodeURIComponent(prompt)}`}
+                className="text-xs px-3 py-1.5 rounded-sm bg-[#111111] border border-[#303030] text-[#B8B8B8] hover:text-[#FFE44D] hover:border-[#FFE44D]/60 transition"
+              >
+                {prompt}
+              </Link>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-4 rounded-sm bg-[#111111] border border-[#303030]">
               <div className="text-[11px] font-medium text-[#858585] uppercase tracking-wider">Indexed Documents</div>
               <div className="mt-1 text-2xl font-bold text-[#F5F5F5]">
@@ -160,30 +301,26 @@ export default function StudentCommandCentre() {
             </div>
             <div className="p-4 rounded-sm bg-[#111111] border border-[#303030]">
               <div className="text-[11px] font-medium text-[#858585] uppercase tracking-wider">Notices &amp; Circulars</div>
-              <div className="mt-1 text-2xl font-bold text-[#D6B65A]">
+              <div className="mt-1 text-2xl font-bold text-[#FFD700]">
                 {loading ? '—' : noticeDocs.length}
               </div>
               <div className="mt-0.5 text-[11px] text-[#858585]">Active indexed circulars</div>
             </div>
             <Link
               href="/chat"
-              className="p-4 rounded-sm bg-[#111111] border border-[#303030] hover:border-[#E8CA75]/60 transition group flex flex-col justify-between"
+              className="p-4 rounded-sm bg-[#111111] border border-[#303030] hover:border-[#FFE44D]/60 transition group flex flex-col justify-between"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium text-[#D6B65A] uppercase tracking-wider">AI Chat Assistant</span>
-                <MessageSquare className="h-4 w-4 text-[#D6B65A] group-hover:text-[#E8CA75]" />
+                <span className="text-[11px] font-medium text-[#FFD700] uppercase tracking-wider">AI Chat Assistant</span>
+                <MessageSquare className="h-4 w-4 text-[#FFD700] group-hover:text-[#FFE44D]" />
               </div>
-              <div className="mt-2 text-xs font-semibold text-[#F5F5F5] group-hover:text-[#E8CA75] flex items-center gap-1 transition">
+              <div className="mt-2 text-xs font-semibold text-[#F5F5F5] group-hover:text-[#FFE44D] flex items-center gap-1 transition">
                 <span>Ask questions with PDF citations</span>
-                <ArrowRight className="h-3.5 w-3.5 text-[#D6B65A] group-hover:text-[#E8CA75]" />
+                <ArrowRight className="h-3.5 w-3.5 text-[#FFD700] group-hover:text-[#FFE44D]" />
               </div>
             </Link>
           </div>
         </div>
-      </section>
-
-      {/* Main Command Centre Grid */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
         {loadError && (
           <div className="p-4 rounded-sm bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -193,7 +330,7 @@ export default function StudentCommandCentre() {
 
         {loading ? (
           <div className="flex items-center justify-center py-16 text-[#B8B8B8] text-sm gap-2">
-            <Loader2 className="h-4 w-4 animate-spin text-[#D6B65A]" />
+            <Loader2 className="h-4 w-4 animate-spin text-[#FFD700]" />
             <span>Loading live institutional records...</span>
           </div>
         ) : (
@@ -202,7 +339,7 @@ export default function StudentCommandCentre() {
               <DashboardSectionCard
                 title="Important College Notices"
                 icon={Bell}
-                accent="text-[#D6B65A]"
+                accent="text-[#FFD700]"
                 docs={noticeDocs}
                 emptyText="No indexed notices or circulars yet."
                 askTopic="Summarize the latest college notices and circulars"
@@ -210,7 +347,7 @@ export default function StudentCommandCentre() {
               <DashboardSectionCard
                 title="Academic Information"
                 icon={GraduationCap}
-                accent="text-[#D6B65A]"
+                accent="text-[#FFD700]"
                 docs={academicDocs}
                 emptyText="No indexed academic regulations or calendars yet."
                 askTopic="Explain the current academic regulations and attendance rules"
@@ -218,7 +355,7 @@ export default function StudentCommandCentre() {
               <DashboardSectionCard
                 title="Examination Updates"
                 icon={BookOpen}
-                accent="text-[#D6B65A]"
+                accent="text-[#FFD700]"
                 docs={examDocs}
                 emptyText="No indexed examination guidelines yet."
                 askTopic="What are the examination and supplementary exam rules?"
@@ -226,7 +363,7 @@ export default function StudentCommandCentre() {
               <DashboardSectionCard
                 title="Placement Information"
                 icon={Briefcase}
-                accent="text-[#D6B65A]"
+                accent="text-[#FFD700]"
                 docs={placementDocs}
                 emptyText="No indexed placement guidelines yet."
                 askTopic="What are the campus placement eligibility criteria?"
@@ -234,7 +371,7 @@ export default function StudentCommandCentre() {
               <DashboardSectionCard
                 title="Departments & Student Resources"
                 icon={Building2}
-                accent="text-[#D6B65A]"
+                accent="text-[#FFD700]"
                 docs={resourceDocs}
                 emptyText="No indexed department, library, hostel, or scholarship docs yet."
                 askTopic="What student resources, hostel, and library rules are available?"
@@ -244,7 +381,7 @@ export default function StudentCommandCentre() {
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <h2 className="text-sm font-bold text-[#F5F5F5] flex items-center gap-2">
-                      <Library className="h-4 w-4 text-[#D6B65A]" />
+                      <Library className="h-4 w-4 text-[#FFD700]" />
                       <span>BMSIT&amp;M Knowledge Taxonomy</span>
                     </h2>
                     <span className="text-[11px] text-[#858585]">{categories.filter((c) => c.indexed_count > 0).length}/{categories.length || 19} active</span>
@@ -255,7 +392,7 @@ export default function StudentCommandCentre() {
                         key={cat.id}
                         className={`text-[11px] px-2 py-0.5 rounded-sm border ${
                           cat.indexed_count > 0
-                            ? 'bg-[#D6B65A]/15 border-[#D6B65A]/40 text-[#D6B65A]'
+                            ? 'bg-[#FFD700]/15 border-[#FFD700]/40 text-[#FFD700]'
                             : 'bg-[#191919] border-[#303030] text-[#858585]'
                         }`}
                       >
@@ -269,12 +406,12 @@ export default function StudentCommandCentre() {
                     href="https://bmsit.ac.in/"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[#B8B8B8] hover:text-[#E8CA75] inline-flex items-center gap-1 transition"
+                    className="text-[#B8B8B8] hover:text-[#FFE44D] inline-flex items-center gap-1 transition"
                   >
                     <span>Official bmsit.ac.in</span>
                     <ExternalLink className="h-3 w-3" />
                   </a>
-                  <Link href="/chat" className="text-[#D6B65A] hover:text-[#E8CA75] font-semibold inline-flex items-center gap-1 transition">
+                  <Link href="/chat" className="text-[#FFD700] hover:text-[#FFE44D] font-semibold inline-flex items-center gap-1 transition">
                     <span>Open AI Chat</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
@@ -287,7 +424,7 @@ export default function StudentCommandCentre() {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="text-base font-bold text-[#F5F5F5] flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-[#D6B65A]" />
+                    <FileText className="h-4 w-4 text-[#FFD700]" />
                     <span>Recently Uploaded Documents</span>
                   </h2>
                   <p className="text-xs text-[#B8B8B8] mt-0.5">
@@ -296,7 +433,7 @@ export default function StudentCommandCentre() {
                 </div>
                 <Link
                   href="/chat"
-                  className="text-xs font-semibold text-[#D6B65A] hover:text-[#E8CA75] inline-flex items-center gap-1 transition"
+                  className="text-xs font-semibold text-[#FFD700] hover:text-[#FFE44D] inline-flex items-center gap-1 transition"
                 >
                   <span>Query in Chat</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -313,7 +450,7 @@ export default function StudentCommandCentre() {
                     <Link
                       key={doc.id}
                       href={`/chat?q=${encodeURIComponent(`Summarize ${doc.title}`)}`}
-                      className="p-3.5 rounded-sm bg-[#191919] border border-[#303030] hover:border-[#E8CA75]/60 transition flex flex-col justify-between gap-2"
+                      className="p-3.5 rounded-sm bg-[#191919] border border-[#303030] hover:border-[#FFE44D]/60 transition flex flex-col justify-between gap-2"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
@@ -326,7 +463,7 @@ export default function StudentCommandCentre() {
                               ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                               : doc.processing_status === 'failed'
                               ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
-                              : 'bg-[#D6B65A]/15 text-[#D6B65A] border border-[#D6B65A]/30'
+                              : 'bg-[#FFD700]/15 text-[#FFD700] border border-[#FFD700]/30'
                           }`}
                         >
                           {doc.processing_status}
@@ -384,12 +521,12 @@ function DashboardSectionCard({
               <li key={d.id}>
                 <Link
                   href={`/chat?q=${encodeURIComponent(`What are the key details in ${d.title}?`)}`}
-                  className="block p-2.5 rounded-sm bg-[#191919] border border-[#303030] hover:border-[#E8CA75]/60 transition"
+                  className="block p-2.5 rounded-sm bg-[#191919] border border-[#303030] hover:border-[#FFE44D]/60 transition"
                 >
                   <div className="text-xs font-medium text-[#F5F5F5] truncate">{d.title}</div>
                   <div className="mt-1 flex items-center justify-between text-[10px] text-[#858585]">
                     <span>{d.academic_year} • v{d.version}</span>
-                    <span className="inline-flex items-center gap-1 text-[#D6B65A]">
+                    <span className="inline-flex items-center gap-1 text-[#FFD700]">
                       <CheckCircle2 className="h-3 w-3" /> {d.page_count || 0}p
                     </span>
                   </div>
@@ -403,7 +540,7 @@ function DashboardSectionCard({
       <div className="mt-4 pt-3 border-t border-[#303030] flex justify-end">
         <Link
           href={`/chat?q=${encodeURIComponent(askTopic)}`}
-          className="text-xs font-semibold text-[#D6B65A] hover:text-[#E8CA75] inline-flex items-center gap-1 transition"
+          className="text-xs font-semibold text-[#FFD700] hover:text-[#FFE44D] inline-flex items-center gap-1 transition"
         >
           <span>Ask about this</span>
           <ArrowRight className="h-3.5 w-3.5" />

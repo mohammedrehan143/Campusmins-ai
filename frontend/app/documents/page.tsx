@@ -584,14 +584,14 @@ export default function DocumentsPage() {
         );
       case 'uploading':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#D6B65A]/15 text-[#D6B65A] border border-[#D6B65A]/30">
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FFD700]/15 text-[#FFD700] border border-[#FFD700]/30">
             <Loader2 className="h-2.5 w-2.5 animate-spin" /> Uploading
           </span>
         );
       case 'processing': {
         const subLabel = item.detailStage ? DETAIL_STAGE_LABELS[item.detailStage] || 'Processing' : 'Processing';
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#D6B65A]/15 text-[#E8CA75] border border-[#D6B65A]/40">
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FFD700]/15 text-[#FFE44D] border border-[#FFD700]/40">
             <Loader2 className="h-2.5 w-2.5 animate-spin" /> {subLabel}
           </span>
         );
@@ -635,7 +635,7 @@ export default function DocumentsPage() {
         );
       case 'processing':
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#D6B65A] bg-[#D6B65A]/15 px-2 py-0.5 rounded-full border border-[#D6B65A]/40 animate-pulse">
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#FFD700] bg-[#FFD700]/15 px-2 py-0.5 rounded-full border border-[#FFD700]/40 animate-pulse">
             <Clock className="h-3 w-3" /> Processing
           </span>
         );
@@ -655,13 +655,13 @@ export default function DocumentsPage() {
   };
 
   return (
-    <div className="flex-1 bg-[#050505] text-[#F5F5F5]">
+    <div className="flex-1 bg-[#000000] text-[#F5F5F5]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
         {/* Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-[#303030]">
           <div>
             <h1 className="text-2xl font-bold text-[#F5F5F5] tracking-tight flex items-center gap-2">
-              <BookOpen className="h-6 w-6 text-[#D6B65A]" />
+              <BookOpen className="h-6 w-6 text-[#FFD700]" />
               Institutional Knowledge Vault
             </h1>
             <p className="text-xs sm:text-sm text-[#B8B8B8] mt-1">
@@ -672,7 +672,7 @@ export default function DocumentsPage() {
           {canUpload && (
             <button
               onClick={() => setShowUploadModal(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-sm bg-[#D6B65A] text-[#050505] font-semibold text-xs hover:bg-[#E8CA75] transition"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-sm bg-[#FFD700] text-[#000000] font-semibold text-xs hover:bg-[#FFE44D] transition"
             >
               <Upload className="h-4 w-4" />
               Bulk Upload & Ingest {processingCount > 0 ? `(${processingCount} running)` : ''}
@@ -689,7 +689,7 @@ export default function DocumentsPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search by title or filename..."
-              className="w-full pl-9 pr-4 py-2 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] bg-[#191919]"
+              className="w-full pl-9 pr-4 py-2 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#FFD700] focus:border-[#FFD700] bg-[#191919]"
             />
           </div>
 
@@ -706,8 +706,8 @@ export default function DocumentsPage() {
                 onClick={() => setSelectedCategory(cat.id)}
                 className={`px-3 py-1.5 rounded-sm text-xs font-medium whitespace-nowrap transition ${
                   selectedCategory === cat.id
-                    ? 'bg-[#D6B65A] text-[#050505] font-semibold'
-                    : 'bg-[#191919] border border-[#303030] text-[#B8B8B8] hover:border-[#E8CA75]/60 hover:text-[#E8CA75]'
+                    ? 'bg-[#FFD700] text-[#000000] font-semibold'
+                    : 'bg-[#191919] border border-[#303030] text-[#B8B8B8] hover:border-[#FFE44D]/60 hover:text-[#FFE44D]'
                 }`}
               >
                 {cat.label}
@@ -733,7 +733,7 @@ export default function DocumentsPage() {
               {filteredDocs.map((doc) => (
                 <div
                   key={doc.id}
-                  className="p-5 rounded-sm bg-[#111111] border border-[#303030] hover:border-[#E8CA75]/60 transition flex flex-col justify-between"
+                  className="p-5 rounded-sm bg-[#111111] border border-[#303030] hover:border-[#FFE44D]/60 transition flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-3">
@@ -771,7 +771,7 @@ export default function DocumentsPage() {
                       {doc.processing_status === 'failed' && (
                         <button
                           onClick={() => handleRetryVaultDoc(doc.id)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-[#D6B65A]/15 text-[#D6B65A] hover:bg-[#D6B65A]/25 border border-[#D6B65A]/30 text-[11px] font-medium transition"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-[#FFD700]/15 text-[#FFD700] hover:bg-[#FFD700]/25 border border-[#FFD700]/30 text-[11px] font-medium transition"
                           title="Retry ingestion"
                         >
                           <RotateCcw className="h-3 w-3" /> Retry
@@ -801,7 +801,7 @@ export default function DocumentsPage() {
             <div className="flex items-center justify-between px-6 py-4 border-b border-[#303030] bg-[#0B0B0B]">
               <div>
                 <h2 className="text-sm font-bold text-[#F5F5F5] flex items-center gap-2">
-                  <Files className="h-4 w-4 text-[#D6B65A]" />
+                  <Files className="h-4 w-4 text-[#FFD700]" />
                   Bulk Document Upload & Vector Ingestion
                 </h2>
                 <p className="text-[11px] text-[#B8B8B8] mt-0.5">
@@ -834,7 +834,7 @@ export default function DocumentsPage() {
                   <select
                     value={defaultCategory}
                     onChange={(e) => handleDefaultCategoryChange(e.target.value)}
-                    className="w-full px-3 py-2 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] focus:outline-none bg-[#050505]"
+                    className="w-full px-3 py-2 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#FFD700] focus:border-[#FFD700] focus:outline-none bg-[#000000]"
                   >
                     {CATEGORY_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -853,7 +853,7 @@ export default function DocumentsPage() {
                     value={defaultYear}
                     onChange={(e) => handleDefaultYearChange(e.target.value)}
                     placeholder="2025-2026"
-                    className="w-full px-3 py-2 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] placeholder-[#858585] focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] focus:outline-none bg-[#050505]"
+                    className="w-full px-3 py-2 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] placeholder-[#858585] focus:ring-1 focus:ring-[#FFD700] focus:border-[#FFD700] focus:outline-none bg-[#000000]"
                   />
                 </div>
               </div>
@@ -875,8 +875,8 @@ export default function DocumentsPage() {
                 onClick={() => fileInputRef.current?.click()}
                 className={`border-2 border-dashed rounded-sm p-6 text-center cursor-pointer transition ${
                   isDragging
-                    ? 'border-[#D6B65A] bg-[#D6B65A]/10'
-                    : 'border-[#303030] bg-[#191919] hover:border-[#E8CA75]/60'
+                    ? 'border-[#FFD700] bg-[#FFD700]/10'
+                    : 'border-[#303030] bg-[#191919] hover:border-[#FFE44D]/60'
                 }`}
               >
                 <input
@@ -892,9 +892,9 @@ export default function DocumentsPage() {
                   }}
                   className="hidden"
                 />
-                <Upload className="h-8 w-8 text-[#D6B65A] mx-auto mb-2" />
+                <Upload className="h-8 w-8 text-[#FFD700] mx-auto mb-2" />
                 <div className="text-xs font-semibold text-[#F5F5F5]">
-                  Drag & drop documents here, or <span className="text-[#D6B65A] underline">browse files</span>
+                  Drag & drop documents here, or <span className="text-[#FFD700] underline">browse files</span>
                 </div>
                 <div className="text-[11px] text-[#858585] mt-1">
                   Supported: PDF, DOCX, XLSX, CSV, TXT • {queue.length} / {MAX_BATCH_FILES} files selected
@@ -908,20 +908,20 @@ export default function DocumentsPage() {
                     <span className="font-bold text-[#F5F5F5]">
                       Overall Batch Progress ({completedCount}/{totalCount} completed)
                     </span>
-                    <span className="font-mono font-semibold text-[#D6B65A]">
+                    <span className="font-mono font-semibold text-[#FFD700]">
                       {overallProgressPercent}%
                     </span>
                   </div>
-                  <div className="w-full h-2 bg-[#050505] rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-[#000000] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#D6B65A] transition-all duration-300"
+                      className="h-full bg-[#FFD700] transition-all duration-300"
                       style={{ width: `${overallProgressPercent}%` }}
                     />
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#858585]">
                     <span>Pending: <strong className="text-[#B8B8B8]">{pendingCount}</strong></span>
-                    <span>Uploading: <strong className="text-[#D6B65A]">{uploadingCount}</strong></span>
-                    <span>Processing: <strong className="text-[#E8CA75]">{processingCount}</strong></span>
+                    <span>Uploading: <strong className="text-[#FFD700]">{uploadingCount}</strong></span>
+                    <span>Processing: <strong className="text-[#FFE44D]">{processingCount}</strong></span>
                     <span>Completed: <strong className="text-emerald-400">{completedCount}</strong></span>
                     <span>Failed: <strong className="text-rose-400">{failedCount}</strong></span>
                   </div>
@@ -954,7 +954,7 @@ export default function DocumentsPage() {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                            <FileText className="h-4 w-4 text-[#D6B65A] shrink-0 mt-0.5" />
+                            <FileText className="h-4 w-4 text-[#FFD700] shrink-0 mt-0.5" />
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="text-xs font-semibold text-[#F5F5F5] truncate">
@@ -985,7 +985,7 @@ export default function DocumentsPage() {
                                 onClick={() =>
                                   updateQueueItem(item.localId, { isEditing: !item.isEditing })
                                 }
-                                className="p-1.5 rounded-sm text-[#858585] hover:text-[#D6B65A] hover:bg-[#111111] transition"
+                                className="p-1.5 rounded-sm text-[#858585] hover:text-[#FFD700] hover:bg-[#111111] transition"
                                 title="Edit metadata"
                               >
                                 {item.isEditing ? (
@@ -1002,7 +1002,7 @@ export default function DocumentsPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleRetryQueueItem(item)}
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-[#D6B65A]/15 text-[#D6B65A] hover:bg-[#D6B65A]/25 text-[11px] font-medium transition"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-[#FFD700]/15 text-[#FFD700] hover:bg-[#FFD700]/25 text-[11px] font-medium transition"
                                 >
                                   <RotateCcw className="h-3 w-3" /> Retry
                                 </button>
@@ -1023,14 +1023,14 @@ export default function DocumentsPage() {
                         </div>
 
                         {/* Individual Progress Bar */}
-                        <div className="w-full h-1.5 bg-[#050505] rounded-full overflow-hidden">
+                        <div className="w-full h-1.5 bg-[#000000] rounded-full overflow-hidden">
                           <div
                             className={`h-full transition-all duration-300 ${
                               item.stage === 'failed'
                                 ? 'bg-rose-500'
                                 : item.stage === 'completed'
                                 ? 'bg-emerald-500'
-                                : 'bg-[#D6B65A]'
+                                : 'bg-[#FFD700]'
                             }`}
                             style={{ width: getStageProgressWidth(item.stage) }}
                           />
@@ -1049,7 +1049,7 @@ export default function DocumentsPage() {
                                 })
                               }
                               placeholder="Document Title"
-                              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#050505] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#D6B65A] focus:outline-none"
+                              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#000000] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#FFD700] focus:outline-none"
                             />
                             <select
                               value={item.category}
@@ -1059,7 +1059,7 @@ export default function DocumentsPage() {
                                   customMeta: true,
                                 })
                               }
-                              className="px-2.5 py-1.5 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#D6B65A] focus:outline-none bg-[#050505]"
+                              className="px-2.5 py-1.5 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#FFD700] focus:outline-none bg-[#000000]"
                             >
                               {CATEGORY_OPTIONS.map((opt) => (
                                 <option key={opt.value} value={opt.value}>
@@ -1077,7 +1077,7 @@ export default function DocumentsPage() {
                                 })
                               }
                               placeholder="2025-2026"
-                              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#050505] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#D6B65A] focus:outline-none"
+                              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#000000] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#FFD700] focus:outline-none"
                             />
                           </div>
                         )}
@@ -1112,7 +1112,7 @@ export default function DocumentsPage() {
                     type="button"
                     disabled={isBatchUploading}
                     onClick={handleRetryAllFailed}
-                    className="px-4 py-2 rounded-sm text-xs font-semibold bg-[#191919] border border-[#D6B65A]/40 text-[#D6B65A] hover:bg-[#D6B65A]/15 disabled:opacity-50 flex items-center gap-1.5 transition"
+                    className="px-4 py-2 rounded-sm text-xs font-semibold bg-[#191919] border border-[#FFD700]/40 text-[#FFD700] hover:bg-[#FFD700]/15 disabled:opacity-50 flex items-center gap-1.5 transition"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Retry Failed ({retryableFailedCount})
@@ -1123,7 +1123,7 @@ export default function DocumentsPage() {
                   type="button"
                   disabled={isBatchUploading || pendingCount === 0}
                   onClick={handleUploadAll}
-                  className="px-4 py-2 rounded-sm text-xs font-semibold bg-[#D6B65A] text-[#050505] hover:bg-[#E8CA75] disabled:opacity-50 flex items-center gap-1.5 transition"
+                  className="px-4 py-2 rounded-sm text-xs font-semibold bg-[#FFD700] text-[#000000] hover:bg-[#FFE44D] disabled:opacity-50 flex items-center gap-1.5 transition"
                 >
                   {isBatchUploading ? (
                     <>

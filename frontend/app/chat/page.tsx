@@ -231,7 +231,7 @@ function ChatContent() {
         );
       case 'conflicting':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#D6B65A]/15 text-[#D6B65A] border border-[#D6B65A]/30">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FFD700]/15 text-[#FFD700] border border-[#FFD700]/30">
             <AlertTriangle className="h-3 w-3" />
             Policy Conflict Flagged
           </span>
@@ -249,13 +249,13 @@ function ChatContent() {
   };
 
   return (
-    <div className="flex-1 flex overflow-hidden h-[calc(100vh-4rem)] bg-[#050505] text-[#F5F5F5]">
+    <div className="flex-1 flex overflow-hidden h-[calc(100vh-4rem)] bg-[#000000] text-[#F5F5F5]">
       {/* Conversations Sidebar */}
       <aside className="hidden md:flex w-72 border-r border-[#303030] bg-[#0B0B0B] flex-col shrink-0">
         <div className="p-3 border-b border-[#303030]">
           <button
             onClick={startNewChat}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-sm bg-[#D6B65A] text-[#050505] font-semibold text-xs hover:bg-[#E8CA75] transition"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-sm bg-[#FFD700] text-[#000000] font-semibold text-xs hover:bg-[#FFE44D] transition"
           >
             <Plus className="h-4 w-4" />
             New Conversation
@@ -275,7 +275,7 @@ function ChatContent() {
                 onClick={() => selectConversation(c.id)}
                 className={`group flex items-center justify-between p-2.5 rounded-sm text-xs cursor-pointer transition ${
                   activeConvId === c.id
-                    ? 'bg-[#191919] text-[#D6B65A] font-medium border border-[#D6B65A]/40'
+                    ? 'bg-[#191919] text-[#FFD700] font-medium border border-[#FFD700]/40'
                     : 'text-[#B8B8B8] hover:bg-[#191919] hover:text-[#F5F5F5]'
                 }`}
               >
@@ -296,12 +296,12 @@ function ChatContent() {
       </aside>
 
       {/* Main Chat Interface */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#050505] relative">
+      <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#000000] relative">
         {/* Messages Stream */}
         <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-6">
           {messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto p-6">
-              <div className="h-12 w-12 rounded-sm bg-[#D6B65A]/15 border border-[#D6B65A]/40 text-[#D6B65A] flex items-center justify-center mb-4">
+              <div className="h-12 w-12 rounded-sm bg-[#FFD700]/15 border border-[#FFD700]/40 text-[#FFD700] flex items-center justify-center mb-4">
                 <Sparkles className="h-6 w-6" />
               </div>
               <h2 className="text-lg font-bold text-[#F5F5F5]">Ask CampusMind AI</h2>
@@ -318,7 +318,7 @@ function ChatContent() {
                 <div
                   className={`max-w-3xl rounded-sm p-4 sm:p-5 ${
                     m.role === 'user'
-                      ? 'bg-[#D6B65A] text-[#050505] font-medium rounded-br-none'
+                      ? 'bg-[#FFD700] text-[#000000] font-medium rounded-br-none'
                       : 'bg-[#111111] border border-[#303030] text-[#F5F5F5] rounded-bl-none'
                   }`}
                 >
@@ -337,7 +337,7 @@ function ChatContent() {
 
                       <button
                         onClick={() => setFeedbackMsgId(m.id)}
-                        className="text-[11px] text-[#858585] hover:text-[#E8CA75] transition flex items-center gap-1"
+                        className="text-[11px] text-[#858585] hover:text-[#FFE44D] transition flex items-center gap-1"
                       >
                         <Star className="h-3 w-3" />
                         Rate
@@ -355,7 +355,7 @@ function ChatContent() {
                     <div className="mt-4 border-t border-[#303030] pt-2">
                       <button
                         onClick={() => toggleReasoning(m.id)}
-                        className="text-[11px] font-semibold text-[#B8B8B8] hover:text-[#E8CA75] flex items-center gap-1 transition"
+                        className="text-[11px] font-semibold text-[#B8B8B8] hover:text-[#FFE44D] flex items-center gap-1 transition"
                       >
                         <ChevronRight
                           className={`h-3.5 w-3.5 transition-transform ${
@@ -369,7 +369,7 @@ function ChatContent() {
                         <div className="mt-2 p-2.5 rounded-sm bg-[#191919] border border-[#303030] space-y-1.5 text-[11px] text-[#B8B8B8] font-mono">
                           {m.reasoning_steps.map((step, idx) => (
                             <div key={idx} className="flex items-start gap-1.5">
-                              <span className="text-[#D6B65A] shrink-0">[{idx + 1}]</span>
+                              <span className="text-[#FFD700] shrink-0">[{idx + 1}]</span>
                               <span>{step}</span>
                             </div>
                           ))}
@@ -382,7 +382,7 @@ function ChatContent() {
                   {m.role === 'assistant' && m.citations && m.citations.length > 0 && (
                     <div className="mt-4 border-t border-[#303030] pt-3">
                       <div className="text-[11px] font-bold text-[#B8B8B8] uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                        <BookOpen className="h-3.5 w-3.5 text-[#D6B65A]" />
+                        <BookOpen className="h-3.5 w-3.5 text-[#FFD700]" />
                         Evidence Explorer ({m.citations.length} source{m.citations.length > 1 ? 's' : ''})
                       </div>
 
@@ -392,7 +392,7 @@ function ChatContent() {
                             type="button"
                             key={i}
                             onClick={() => setSelectedCitation(c)}
-                            className="text-left p-2.5 rounded-sm border border-[#303030] bg-[#191919] hover:border-[#E8CA75]/60 transition cursor-pointer flex flex-col justify-between"
+                            className="text-left p-2.5 rounded-sm border border-[#303030] bg-[#191919] hover:border-[#FFE44D]/60 transition cursor-pointer flex flex-col justify-between"
                           >
                             <div>
                               <div className="font-semibold text-xs text-[#F5F5F5] truncate">
@@ -403,7 +403,7 @@ function ChatContent() {
                                   {c.filename}
                                 </div>
                               )}
-                              <div className="text-[11px] text-[#D6B65A] font-medium mt-0.5">
+                              <div className="text-[11px] text-[#FFD700] font-medium mt-0.5">
                                 Page {c.page_number} • {c.section_title || 'General'}
                               </div>
                               <p className="text-[11px] text-[#B8B8B8] mt-1 line-clamp-2">
@@ -412,7 +412,7 @@ function ChatContent() {
                             </div>
                             <div className="text-[10px] text-[#858585] mt-2 flex items-center justify-between">
                               <span>{c.academic_year || 'Institutional Record'}</span>
-                              <span className="text-[#D6B65A] font-medium flex items-center gap-0.5">
+                              <span className="text-[#FFD700] font-medium flex items-center gap-0.5">
                                 Inspect <ExternalLink className="h-2.5 w-2.5" />
                               </span>
                             </div>
@@ -429,7 +429,7 @@ function ChatContent() {
           {isLoading && (
             <div className="flex items-start">
               <div className="max-w-md rounded-sm p-4 bg-[#111111] border border-[#303030] flex items-center gap-3">
-                <div className="h-4 w-4 border-2 border-[#D6B65A] border-t-transparent rounded-full animate-spin" />
+                <div className="h-4 w-4 border-2 border-[#FFD700] border-t-transparent rounded-full animate-spin" />
                 <span className="text-xs text-[#B8B8B8] font-medium">
                   Retrieving evidence &amp; verifying claims...
                 </span>
@@ -454,12 +454,12 @@ function ChatContent() {
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
               placeholder="Ask an academic, attendance, placement, or examination question..."
-              className="flex-1 px-4 py-2.5 rounded-sm border border-[#303030] text-xs sm:text-sm text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] transition bg-[#191919]"
+              className="flex-1 px-4 py-2.5 rounded-sm border border-[#303030] text-xs sm:text-sm text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#FFD700] focus:border-[#FFD700] transition bg-[#191919]"
             />
             <button
               type="submit"
               disabled={!inputMessage.trim() || isLoading}
-              className="p-2.5 sm:px-4 sm:py-2.5 rounded-sm bg-[#D6B65A] text-[#050505] font-semibold text-xs hover:bg-[#E8CA75] disabled:opacity-50 transition flex items-center gap-1.5"
+              className="p-2.5 sm:px-4 sm:py-2.5 rounded-sm bg-[#FFD700] text-[#000000] font-semibold text-xs hover:bg-[#FFE44D] disabled:opacity-50 transition flex items-center gap-1.5"
             >
               <Send className="h-4 w-4" />
               <span className="hidden sm:inline">Send</span>
@@ -472,7 +472,7 @@ function ChatContent() {
       {selectedCitation && (
         <div className="fixed inset-y-0 right-0 w-full sm:w-96 bg-[#111111] text-[#F5F5F5] border-l border-[#303030] z-50 flex flex-col p-6">
           <div className="flex items-center justify-between border-b border-[#303030] pb-4 mb-4">
-            <div className="flex items-center gap-2 text-[#D6B65A] font-semibold text-sm">
+            <div className="flex items-center gap-2 text-[#FFD700] font-semibold text-sm">
               <BookOpen className="h-4 w-4" />
               Evidence Explorer
             </div>
@@ -502,7 +502,7 @@ function ChatContent() {
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="p-2.5 rounded-sm bg-[#191919] border border-[#303030]">
                 <span className="text-[#858585] text-[10px] block">PAGE NUMBER</span>
-                <span className="font-bold text-[#D6B65A]">
+                <span className="font-bold text-[#FFD700]">
                   Page {selectedCitation.page_number}
                 </span>
               </div>
@@ -552,7 +552,7 @@ function ChatContent() {
                 href={selectedCitation.source_url}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-between p-3 rounded-sm bg-[#D6B65A]/15 border border-[#D6B65A]/40 text-xs font-semibold text-[#D6B65A] hover:bg-[#D6B65A]/25 hover:text-[#E8CA75] transition"
+                className="flex items-center justify-between p-3 rounded-sm bg-[#FFD700]/15 border border-[#FFD700]/40 text-xs font-semibold text-[#FFD700] hover:bg-[#FFD700]/25 hover:text-[#FFE44D] transition"
               >
                 <span>Open Original Source URL</span>
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -560,7 +560,7 @@ function ChatContent() {
             )}
 
             <div className="p-3 rounded-sm bg-[#191919] border border-[#303030] text-[11px] text-[#B8B8B8] flex items-start gap-2">
-              <Info className="h-4 w-4 shrink-0 text-[#D6B65A] mt-0.5" />
+              <Info className="h-4 w-4 shrink-0 text-[#FFD700] mt-0.5" />
               <span>
                 This passage was retrieved from official BMSIT&amp;M records and verified against the answer.
               </span>
@@ -590,7 +590,7 @@ function ChatContent() {
                       key={star}
                       onClick={() => setFeedbackRating(star)}
                       className={`p-1.5 transition ${
-                        feedbackRating >= star ? 'text-[#D6B65A]' : 'text-[#303030]'
+                        feedbackRating >= star ? 'text-[#FFD700]' : 'text-[#303030]'
                       }`}
                     >
                       <Star className="h-6 w-6 fill-current" />
@@ -602,7 +602,7 @@ function ChatContent() {
                   value={feedbackComment}
                   onChange={(e) => setFeedbackComment(e.target.value)}
                   placeholder="Optional comments regarding citation accuracy or completeness..."
-                  className="w-full p-2.5 rounded-sm bg-[#191919] border border-[#303030] text-xs text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#D6B65A]"
+                  className="w-full p-2.5 rounded-sm bg-[#191919] border border-[#303030] text-xs text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#FFD700]"
                   rows={3}
                 />
 
@@ -615,7 +615,7 @@ function ChatContent() {
                   </button>
                   <button
                     onClick={handleFeedbackSubmit}
-                    className="px-3 py-1.5 rounded-sm text-xs bg-[#D6B65A] text-[#050505] font-semibold hover:bg-[#E8CA75] transition"
+                    className="px-3 py-1.5 rounded-sm text-xs bg-[#FFD700] text-[#000000] font-semibold hover:bg-[#FFE44D] transition"
                   >
                     Submit Feedback
                   </button>

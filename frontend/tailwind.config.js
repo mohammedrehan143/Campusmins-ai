@@ -7,6 +7,9 @@ module.exports = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        serif: ['"Playfair Display"', 'Georgia', 'Cambria', '"Times New Roman"', 'Times', 'serif'],
+      },
       colors: {
         forest: {
           DEFAULT: '#064E3B',
@@ -44,18 +47,18 @@ module.exports = {
           200: '#ECE9DC',
         },
         gold: {
-          DEFAULT: '#D6B65A',
-          hover: '#E8CA75',
+          DEFAULT: '#FFD700',
+          hover: '#FFE44D',
           50: '#FBF7EA',
           100: '#F5EBCB',
-          300: '#E8CA75',
+          300: '#FFE44D',
           400: '#DFC067',
-          500: '#D6B65A',
+          500: '#FFD700',
           600: '#B8973E',
           700: '#8F732B',
         },
         surface: {
-          main: '#050505',
+          main: '#000000',
           secondary: '#0B0B0B',
           card: '#111111',
           elevated: '#191919',

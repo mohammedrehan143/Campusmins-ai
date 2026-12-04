@@ -128,17 +128,17 @@ export default function PolicyComparisonPage() {
   const modifiedRules = comparisonResult?.modified_rules || [];
 
   return (
-    <div className="flex-1 bg-[#050505] text-[#F5F5F5]">
+    <div className="flex-1 bg-[#000000] text-[#F5F5F5]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-8">
         {/* Page Header */}
         <div className="pb-6 border-b border-[#303030] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#D6B65A] mb-1">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#FFD700] mb-1">
               <Sparkles className="h-3.5 w-3.5" />
               <span>Policy Comparison</span>
             </div>
             <h1 className="text-2xl font-bold text-[#F5F5F5] tracking-tight flex items-center gap-2">
-              <Scale className="h-6 w-6 text-[#D6B65A]" />
+              <Scale className="h-6 w-6 text-[#FFD700]" />
               Policy Intelligence &amp; Circular Diff
             </h1>
             <p className="text-xs sm:text-sm text-[#B8B8B8] mt-1">
@@ -150,13 +150,13 @@ export default function PolicyComparisonPage() {
         {/* Comparison Engine Controls */}
         <div className="p-6 rounded-sm bg-[#111111] border border-[#303030] space-y-4">
           <h2 className="text-xs font-bold text-[#B8B8B8] uppercase tracking-wider flex items-center gap-2">
-            <GitCompare className="h-4 w-4 text-[#D6B65A]" />
+            <GitCompare className="h-4 w-4 text-[#FFD700]" />
             Select or Upload Two Documents to Compare
           </h2>
 
           {loading ? (
             <div className="py-6 flex items-center gap-2 text-xs text-[#B8B8B8]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#D6B65A]" />
+              <Loader2 className="h-4 w-4 animate-spin text-[#FFD700]" />
               <span>Loading institutional documents...</span>
             </div>
           ) : (
@@ -166,7 +166,7 @@ export default function PolicyComparisonPage() {
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold text-[#F5F5F5]">Document A (Baseline / Older)</label>
                     {canUpload && (
-                      <label className="text-[11px] text-[#D6B65A] hover:text-[#E8CA75] cursor-pointer inline-flex items-center gap-1 transition">
+                      <label className="text-[11px] text-[#FFD700] hover:text-[#FFE44D] cursor-pointer inline-flex items-center gap-1 transition">
                         <Upload className="h-3 w-3" />
                         <span>{uploadingSlot === 'A' ? 'Uploading...' : 'Upload PDF'}</span>
                         <input
@@ -181,7 +181,7 @@ export default function PolicyComparisonPage() {
                   <select
                     value={docAId}
                     onChange={(e) => setDocAId(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] focus:outline-none bg-[#050505]"
+                    className="w-full px-3 py-2.5 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#FFD700] focus:border-[#FFD700] focus:outline-none bg-[#000000]"
                   >
                     {documents.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -195,7 +195,7 @@ export default function PolicyComparisonPage() {
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold text-[#F5F5F5]">Document B (Comparison / Newer)</label>
                     {canUpload && (
-                      <label className="text-[11px] text-[#D6B65A] hover:text-[#E8CA75] cursor-pointer inline-flex items-center gap-1 transition">
+                      <label className="text-[11px] text-[#FFD700] hover:text-[#FFE44D] cursor-pointer inline-flex items-center gap-1 transition">
                         <Upload className="h-3 w-3" />
                         <span>{uploadingSlot === 'B' ? 'Uploading...' : 'Upload PDF'}</span>
                         <input
@@ -210,7 +210,7 @@ export default function PolicyComparisonPage() {
                   <select
                     value={docBId}
                     onChange={(e) => setDocBId(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] focus:outline-none bg-[#050505]"
+                    className="w-full px-3 py-2.5 rounded-sm border border-[#303030] text-xs text-[#F5F5F5] focus:ring-1 focus:ring-[#FFD700] focus:border-[#FFD700] focus:outline-none bg-[#000000]"
                   >
                     {documents.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -227,12 +227,12 @@ export default function PolicyComparisonPage() {
                   value={topicFocus}
                   onChange={(e) => setTopicFocus(e.target.value)}
                   placeholder="Optional focus (e.g., attendance %, backlog eligibility, exam fees, deadlines)..."
-                  className="flex-1 px-3.5 py-2 rounded-sm bg-[#191919] border border-[#303030] text-xs text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A]"
+                  className="flex-1 px-3.5 py-2 rounded-sm bg-[#191919] border border-[#303030] text-xs text-[#F5F5F5] placeholder-[#858585] focus:outline-none focus:ring-1 focus:ring-[#FFD700] focus:border-[#FFD700]"
                 />
                 <button
                   onClick={handleCompare}
                   disabled={isComparing || !docAId || !docBId || docAId === docBId}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-sm bg-[#D6B65A] text-[#050505] font-semibold text-xs hover:bg-[#E8CA75] disabled:opacity-50 transition shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-sm bg-[#FFD700] text-[#000000] font-semibold text-xs hover:bg-[#FFE44D] disabled:opacity-50 transition shrink-0"
                 >
                   {isComparing ? (
                     <>
@@ -265,7 +265,7 @@ export default function PolicyComparisonPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     {comparisonResult.has_conflicts ? (
-                      <AlertTriangle className="h-4 w-4 text-[#D6B65A]" />
+                      <AlertTriangle className="h-4 w-4 text-[#FFD700]" />
                     ) : (
                       <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                     )}
@@ -277,7 +277,7 @@ export default function PolicyComparisonPage() {
                     className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
                       comparisonResult.newer_document === 'undetermined'
                         ? 'bg-[#111111] text-[#B8B8B8] border-[#303030]'
-                        : 'bg-[#D6B65A]/15 text-[#D6B65A] border-[#D6B65A]/40'
+                        : 'bg-[#FFD700]/15 text-[#FFD700] border-[#FFD700]/40'
                     }`}
                   >
                     {comparisonResult.newer_document === 'document_a'
@@ -305,8 +305,8 @@ export default function PolicyComparisonPage() {
                   </div>
                   <div className="text-xl font-bold text-[#F5F5F5] mt-1">{addedRules.length}</div>
                 </div>
-                <div className="p-3.5 rounded-sm bg-[#D6B65A]/10 border border-[#D6B65A]/30">
-                  <div className="text-[11px] text-[#D6B65A] font-semibold flex items-center gap-1.5">
+                <div className="p-3.5 rounded-sm bg-[#FFD700]/10 border border-[#FFD700]/30">
+                  <div className="text-[11px] text-[#FFD700] font-semibold flex items-center gap-1.5">
                     <RefreshCw className="h-3.5 w-3.5" /> Modified Rules
                   </div>
                   <div className="text-xl font-bold text-[#F5F5F5] mt-1">{modifiedRules.length}</div>
@@ -336,7 +336,7 @@ export default function PolicyComparisonPage() {
                               ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                               : item.change_type === 'removed'
                               ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                              : 'bg-[#D6B65A]/15 text-[#D6B65A] border-[#D6B65A]/40'
+                              : 'bg-[#FFD700]/15 text-[#FFD700] border-[#FFD700]/40'
                           }`}
                         >
                           {item.change_type}
@@ -353,7 +353,7 @@ export default function PolicyComparisonPage() {
                           </div>
                           {item.doc_a_citation && (
                             <div className="mt-2 pt-2 border-t border-[#303030] text-[11px] text-[#B8B8B8]">
-                              <span className="text-[#D6B65A] font-semibold">Page {item.doc_a_citation.page_number}</span>
+                              <span className="text-[#FFD700] font-semibold">Page {item.doc_a_citation.page_number}</span>
                               {item.doc_a_citation.filename && ` • ${item.doc_a_citation.filename}`}
                               <p className="mt-1 line-clamp-2 text-[#858585]">&ldquo;{item.doc_a_citation.snippet}&rdquo;</p>
                             </div>
@@ -369,7 +369,7 @@ export default function PolicyComparisonPage() {
                           </div>
                           {item.doc_b_citation && (
                             <div className="mt-2 pt-2 border-t border-[#303030] text-[11px] text-[#B8B8B8]">
-                              <span className="text-[#D6B65A] font-semibold">Page {item.doc_b_citation.page_number}</span>
+                              <span className="text-[#FFD700] font-semibold">Page {item.doc_b_citation.page_number}</span>
                               {item.doc_b_citation.filename && ` • ${item.doc_b_citation.filename}`}
                               <p className="mt-1 line-clamp-2 text-[#858585]">&ldquo;{item.doc_b_citation.snippet}&rdquo;</p>
                             </div>
@@ -378,7 +378,7 @@ export default function PolicyComparisonPage() {
                       </div>
 
                       <div className="text-xs text-[#B8B8B8] bg-[#111111] rounded-sm px-3 py-2 border border-[#303030]">
-                        <span className="font-semibold text-[#D6B65A]">Practical Impact: </span>
+                        <span className="font-semibold text-[#FFD700]">Practical Impact: </span>
                         {item.practical_impact}
                       </div>
                     </div>
@@ -393,7 +393,7 @@ export default function PolicyComparisonPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-[#F5F5F5] flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-[#D6B65A]" />
+              <ShieldAlert className="h-5 w-5 text-[#FFD700]" />
               Institutional Conflict &amp; Supersession Log
             </h2>
             <span className="text-xs text-[#858585] font-medium">{conflicts.length} Recorded</span>
@@ -415,9 +415,9 @@ export default function PolicyComparisonPage() {
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
                           cf.review_status === 'pending'
-                            ? 'bg-[#D6B65A]/15 text-[#D6B65A] border-[#D6B65A]/40'
+                            ? 'bg-[#FFD700]/15 text-[#FFD700] border-[#FFD700]/40'
                             : cf.review_status === 'confirmed_superseded'
-                            ? 'bg-[#D6B65A]/20 text-[#E8CA75] border-[#D6B65A]/50'
+                            ? 'bg-[#FFD700]/20 text-[#FFE44D] border-[#FFD700]/50'
                             : cf.review_status === 'resolved'
                             ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                             : 'bg-[#191919] text-[#858585] border-[#303030]'
@@ -448,13 +448,13 @@ export default function PolicyComparisonPage() {
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={() => handleUpdateStatus(cf.id, 'confirmed_superseded')}
-                        className="px-3 py-1.5 rounded-sm bg-[#D6B65A] text-[#050505] hover:bg-[#E8CA75] text-xs font-semibold transition flex items-center gap-1"
+                        className="px-3 py-1.5 rounded-sm bg-[#FFD700] text-[#000000] hover:bg-[#FFE44D] text-xs font-semibold transition flex items-center gap-1"
                       >
                         <Check className="h-3.5 w-3.5" /> Confirm Supersession
                       </button>
                       <button
                         onClick={() => handleUpdateStatus(cf.id, 'dismissed')}
-                        className="px-3 py-1.5 rounded-sm bg-[#191919] border border-[#303030] text-[#B8B8B8] hover:border-[#E8CA75]/60 hover:text-[#F5F5F5] text-xs font-semibold transition flex items-center gap-1"
+                        className="px-3 py-1.5 rounded-sm bg-[#191919] border border-[#303030] text-[#B8B8B8] hover:border-[#FFE44D]/60 hover:text-[#F5F5F5] text-xs font-semibold transition flex items-center gap-1"
                       >
                         <X className="h-3.5 w-3.5" /> Dismiss
                       </button>

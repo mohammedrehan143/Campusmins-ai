@@ -68,10 +68,10 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-[85vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-[#050505]">
+    <div className="min-h-[85vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-[#000000]">
       <div className="max-w-md w-full space-y-6 bg-[#111111] p-8 rounded-sm border border-[#303030]">
         <div className="text-center">
-          <div className="mx-auto h-11 w-11 rounded-sm bg-[#D6B65A]/15 border border-[#D6B65A]/40 flex items-center justify-center text-[#D6B65A]">
+          <div className="mx-auto h-11 w-11 rounded-sm bg-[#FFD700]/15 border border-[#FFD700]/40 flex items-center justify-center text-[#FFD700]">
             <GraduationCap className="h-6 w-6" />
           </div>
           <h2 className="mt-4 text-xl font-bold text-[#F5F5F5] tracking-tight">
@@ -88,7 +88,7 @@ export default function AuthPage() {
             type="button"
             onClick={() => { setMode('login'); setError(null); }}
             className={`flex-1 py-2 text-xs font-semibold rounded-sm transition-colors ${
-              mode === 'login' ? 'bg-[#D6B65A] text-[#050505]' : 'text-[#B8B8B8] hover:text-[#E8CA75]'
+              mode === 'login' ? 'bg-[#FFD700] text-[#000000]' : 'text-[#B8B8B8] hover:text-[#FFE44D]'
             }`}
           >
             Sign In
@@ -97,7 +97,7 @@ export default function AuthPage() {
             type="button"
             onClick={() => { setMode('register'); setError(null); }}
             className={`flex-1 py-2 text-xs font-semibold rounded-sm transition-colors ${
-              mode === 'register' ? 'bg-[#D6B65A] text-[#050505]' : 'text-[#B8B8B8] hover:text-[#E8CA75]'
+              mode === 'register' ? 'bg-[#FFD700] text-[#000000]' : 'text-[#B8B8B8] hover:text-[#FFE44D]'
             }`}
           >
             Register
@@ -130,7 +130,7 @@ export default function AuthPage() {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="e.g. Ananya Rao"
-                  className="w-full pl-9 pr-3 py-2 text-sm bg-[#191919] text-[#F5F5F5] placeholder-[#858585] border border-[#303030] rounded-sm focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] focus:outline-none"
+                  className="w-full pl-9 pr-3 py-2 text-sm bg-[#191919] text-[#F5F5F5] placeholder-[#858585] border border-[#303030] rounded-sm focus:ring-1 focus:ring-[#FFD700] focus:border-[#FFD700] focus:outline-none"
                 />
               </div>
             </div>
@@ -146,7 +146,7 @@ export default function AuthPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@bmsit.in"
-                className="w-full pl-9 pr-3 py-2 text-sm bg-[#191919] text-[#F5F5F5] placeholder-[#858585] border border-[#303030] rounded-sm focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] focus:outline-none"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-[#191919] text-[#F5F5F5] placeholder-[#858585] border border-[#303030] rounded-sm focus:ring-1 focus:ring-[#FFD700] focus:border-[#FFD700] focus:outline-none"
               />
             </div>
           </div>
@@ -161,7 +161,7 @@ export default function AuthPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password"
-                className="w-full pl-9 pr-3 py-2 text-sm bg-[#191919] text-[#F5F5F5] placeholder-[#858585] border border-[#303030] rounded-sm focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] focus:outline-none"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-[#191919] text-[#F5F5F5] placeholder-[#858585] border border-[#303030] rounded-sm focus:ring-1 focus:ring-[#FFD700] focus:border-[#FFD700] focus:outline-none"
               />
             </div>
           </div>
@@ -172,7 +172,7 @@ export default function AuthPage() {
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value as any)}
-                className="w-full px-3 py-2 text-sm bg-[#191919] text-[#F5F5F5] border border-[#303030] rounded-sm focus:ring-1 focus:ring-[#D6B65A] focus:border-[#D6B65A] focus:outline-none"
+                className="w-full px-3 py-2 text-sm bg-[#191919] text-[#F5F5F5] border border-[#303030] rounded-sm focus:ring-1 focus:ring-[#FFD700] focus:border-[#FFD700] focus:outline-none"
               >
                 <option value="student">Student</option>
                 <option value="faculty">Faculty</option>
@@ -185,10 +185,10 @@ export default function AuthPage() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-2.5 px-4 rounded-sm bg-[#D6B65A] hover:bg-[#E8CA75] text-[#050505] font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+            className="w-full py-2.5 px-4 rounded-sm bg-[#FFD700] hover:bg-[#FFE44D] text-[#000000] font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
           >
             {isLoading ? (
-              <span className="inline-block h-4 w-4 border-2 border-[#050505] border-t-transparent rounded-full animate-spin" />
+              <span className="inline-block h-4 w-4 border-2 border-[#000000] border-t-transparent rounded-full animate-spin" />
             ) : (
               <>
                 {mode === 'login' ? 'Sign In' : 'Create Account'}
@@ -207,28 +207,28 @@ export default function AuthPage() {
             <button
               type="button"
               onClick={() => handleQuickDemo('student')}
-              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#191919] hover:border-[#E8CA75]/60 hover:text-[#E8CA75] text-xs font-medium text-[#B8B8B8] text-left transition-colors"
+              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#191919] hover:border-[#FFE44D]/60 hover:text-[#FFE44D] text-xs font-medium text-[#B8B8B8] text-left transition-colors"
             >
               Student
             </button>
             <button
               type="button"
               onClick={() => handleQuickDemo('faculty')}
-              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#191919] hover:border-[#E8CA75]/60 hover:text-[#E8CA75] text-xs font-medium text-[#B8B8B8] text-left transition-colors"
+              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#191919] hover:border-[#FFE44D]/60 hover:text-[#FFE44D] text-xs font-medium text-[#B8B8B8] text-left transition-colors"
             >
               Faculty
             </button>
             <button
               type="button"
               onClick={() => handleQuickDemo('department_admin')}
-              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#191919] hover:border-[#E8CA75]/60 hover:text-[#E8CA75] text-xs font-medium text-[#B8B8B8] text-left transition-colors"
+              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#191919] hover:border-[#FFE44D]/60 hover:text-[#FFE44D] text-xs font-medium text-[#B8B8B8] text-left transition-colors"
             >
               Dept Admin
             </button>
             <button
               type="button"
               onClick={() => handleQuickDemo('super_admin')}
-              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#191919] hover:border-[#E8CA75]/60 hover:text-[#E8CA75] text-xs font-medium text-[#B8B8B8] text-left transition-colors"
+              className="px-2.5 py-1.5 rounded-sm border border-[#303030] bg-[#191919] hover:border-[#FFE44D]/60 hover:text-[#FFE44D] text-xs font-medium text-[#B8B8B8] text-left transition-colors"
             >
               Super Admin
             </button>

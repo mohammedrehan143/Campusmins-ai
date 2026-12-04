@@ -86,13 +86,13 @@ export default function EvaluationPage() {
   const fmtMs = (v?: number) => (typeof v === 'number' ? `${v.toFixed(0)} ms` : '—');
 
   return (
-    <div className="flex-1 bg-[#050505] text-[#F5F5F5]">
+    <div className="flex-1 bg-[#000000] text-[#F5F5F5]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-8">
         {/* Header */}
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pb-6 border-b border-[#303030]">
           <div>
             <h1 className="text-2xl font-bold text-[#F5F5F5] tracking-tight flex items-center gap-2">
-              <BarChart3 className="h-6 w-6 text-[#D6B65A]" />
+              <BarChart3 className="h-6 w-6 text-[#FFD700]" />
               AI Performance Lab
             </h1>
             <p className="text-xs sm:text-sm text-[#B8B8B8] mt-1">
@@ -104,7 +104,7 @@ export default function EvaluationPage() {
             <select
               value={sampleSize}
               onChange={(e) => setSampleSize(Number(e.target.value))}
-              className="px-3 py-2 rounded-sm border border-[#303030] text-xs font-semibold text-[#F5F5F5] bg-[#191919] focus:outline-none focus:border-[#D6B65A]"
+              className="px-3 py-2 rounded-sm border border-[#303030] text-xs font-semibold text-[#F5F5F5] bg-[#191919] focus:outline-none focus:border-[#FFD700]"
             >
               <option value={3}>Sample: 3 Questions</option>
               <option value={5}>Sample: 5 Questions</option>
@@ -116,7 +116,7 @@ export default function EvaluationPage() {
             <select
               value={selectedPipeline}
               onChange={(e) => setSelectedPipeline(e.target.value)}
-              className="px-3 py-2 rounded-sm border border-[#303030] text-xs font-semibold text-[#F5F5F5] bg-[#191919] focus:outline-none focus:border-[#D6B65A]"
+              className="px-3 py-2 rounded-sm border border-[#303030] text-xs font-semibold text-[#F5F5F5] bg-[#191919] focus:outline-none focus:border-[#FFD700]"
             >
               <option value="vector_only">Basic Vector Retrieval</option>
               <option value="hybrid_basic">Existing Hybrid (RRF)</option>
@@ -126,16 +126,16 @@ export default function EvaluationPage() {
             <button
               onClick={handleRunEvaluation}
               disabled={isRunning || isComparing}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-[#191919] hover:border-[#E8CA75]/60 hover:text-[#E8CA75] border border-[#303030] text-[#F5F5F5] font-semibold text-xs disabled:opacity-50 transition"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-[#191919] hover:border-[#FFE44D]/60 hover:text-[#FFE44D] border border-[#303030] text-[#F5F5F5] font-semibold text-xs disabled:opacity-50 transition"
             >
-              {isRunning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5 text-[#D6B65A]" />}
+              {isRunning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5 text-[#FFD700]" />}
               <span>Run Selected</span>
             </button>
 
             <button
               onClick={handleCompareAll}
               disabled={isRunning || isComparing}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-[#D6B65A] hover:bg-[#E8CA75] text-[#050505] font-semibold text-xs disabled:opacity-50 transition"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-[#FFD700] hover:bg-[#FFE44D] text-[#000000] font-semibold text-xs disabled:opacity-50 transition"
             >
               {isComparing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Layers className="h-3.5 w-3.5" />}
               <span>Compare All 3 Pipelines</span>
@@ -155,7 +155,7 @@ export default function EvaluationPage() {
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <h2 className="text-sm font-bold text-[#F5F5F5] uppercase tracking-wider flex items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-[#D6B65A]" />
+                <TrendingUp className="h-4 w-4 text-[#FFD700]" />
                 Pipeline Comparison (Measured Results)
               </h2>
               <p className="text-xs text-[#B8B8B8] mt-0.5">
@@ -171,7 +171,7 @@ export default function EvaluationPage() {
                   <th className="p-3.5">Metric</th>
                   <th className="p-3.5">Basic Vector</th>
                   <th className="p-3.5">Existing Hybrid (RRF)</th>
-                  <th className="p-3.5 text-[#D6B65A]">Improved Hybrid Agentic</th>
+                  <th className="p-3.5 text-[#FFD700]">Improved Hybrid Agentic</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#303030]">
@@ -185,13 +185,13 @@ export default function EvaluationPage() {
                   <td className="p-3.5 font-medium text-[#F5F5F5]">Retrieval Relevance</td>
                   <td className="p-3.5 text-[#B8B8B8]">{fmtPct(latestByPipeline.vector_only?.metrics?.retrieval_relevance)}</td>
                   <td className="p-3.5 text-[#B8B8B8]">{fmtPct(latestByPipeline.hybrid_basic?.metrics?.retrieval_relevance)}</td>
-                  <td className="p-3.5 font-bold text-[#D6B65A]">{fmtPct(latestByPipeline.hybrid_agentic?.metrics?.retrieval_relevance)}</td>
+                  <td className="p-3.5 font-bold text-[#FFD700]">{fmtPct(latestByPipeline.hybrid_agentic?.metrics?.retrieval_relevance)}</td>
                 </tr>
                 <tr>
                   <td className="p-3.5 font-medium text-[#F5F5F5]">Citation Correctness</td>
                   <td className="p-3.5 text-[#B8B8B8]">{fmtPct(latestByPipeline.vector_only?.metrics?.citation_precision)}</td>
                   <td className="p-3.5 text-[#B8B8B8]">{fmtPct(latestByPipeline.hybrid_basic?.metrics?.citation_precision)}</td>
-                  <td className="p-3.5 font-bold text-[#D6B65A]">{fmtPct(latestByPipeline.hybrid_agentic?.metrics?.citation_precision)}</td>
+                  <td className="p-3.5 font-bold text-[#FFD700]">{fmtPct(latestByPipeline.hybrid_agentic?.metrics?.citation_precision)}</td>
                 </tr>
                 <tr>
                   <td className="p-3.5 font-medium text-[#F5F5F5]">Unsupported Claim Rate (Lower is better)</td>
@@ -219,7 +219,7 @@ export default function EvaluationPage() {
         {/* Recorded Runs History */}
         <div className="p-6 rounded-sm bg-[#111111] border border-[#303030] space-y-4">
           <h2 className="text-sm font-bold text-[#F5F5F5] uppercase tracking-wider flex items-center gap-2">
-            <Database className="h-4 w-4 text-[#D6B65A]" />
+            <Database className="h-4 w-4 text-[#FFD700]" />
             Recorded Evaluation Runs ({runs.length})
           </h2>
 
@@ -236,15 +236,15 @@ export default function EvaluationPage() {
                   onClick={() => setSelectedRun(r)}
                   className={`text-left p-4 rounded-sm border transition ${
                     selectedRun?.id === r.id
-                      ? 'bg-[#191919] border-[#D6B65A]'
-                      : 'bg-[#191919] border-[#303030] hover:border-[#E8CA75]/60'
+                      ? 'bg-[#191919] border-[#FFD700]'
+                      : 'bg-[#191919] border-[#303030] hover:border-[#FFE44D]/60'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-[#F5F5F5] truncate">
                       {PIPELINE_LABELS[r.pipeline_type] || r.pipeline_type}
                     </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D6B65A]/15 text-[#D6B65A] border border-[#D6B65A]/30">
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FFD700]/15 text-[#FFD700] border border-[#FFD700]/30">
                       {r.total_questions} Qs
                     </span>
                   </div>
@@ -255,7 +255,7 @@ export default function EvaluationPage() {
                     </div>
                     <div>
                       <span className="block text-[10px] text-[#858585]">Citations</span>
-                      <span className="font-semibold text-[#D6B65A]">{fmtPct(r.metrics?.citation_precision)}</span>
+                      <span className="font-semibold text-[#FFD700]">{fmtPct(r.metrics?.citation_precision)}</span>
                     </div>
                     <div>
                       <span className="block text-[10px] text-[#858585]">Latency</span>
