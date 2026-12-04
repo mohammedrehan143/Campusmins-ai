@@ -98,7 +98,7 @@ export default function StudentCommandCentre() {
   return (
     <div className="flex-1 bg-[#0B1120] text-slate-100">
       {/* Hero: Ask CampusMind */}
-      <section className="border-b border-slate-800/80 bg-gradient-to-b from-[#0F172A] to-[#0B1120]">
+      <section className="border-b border-slate-800/80 bg-[#0F172A]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-400/25 text-sky-300 text-xs font-medium mb-4">
@@ -114,7 +114,7 @@ export default function StudentCommandCentre() {
 
             {/* Central Ask Bar */}
             <form onSubmit={handleAskSubmit} className="mt-6">
-              <div className="flex flex-col sm:flex-row gap-2.5 p-2 rounded-2xl bg-[#111827] border border-slate-700/80 focus-within:border-sky-500/60 transition shadow-lg">
+              <div className="flex flex-col sm:flex-row gap-2.5 p-2 rounded-sm bg-[#111827] border border-slate-700/80 focus-within:border-sky-500/60 transition">
                 <div className="flex items-center gap-2.5 flex-1 px-3">
                   <Search className="h-4 w-4 text-slate-400 shrink-0" />
                   <input
@@ -127,7 +127,7 @@ export default function StudentCommandCentre() {
                 </div>
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold transition shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-sm bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold transition shrink-0"
                 >
                   <MessageSquare className="h-4 w-4" />
                   <span>Ask CampusMind</span>
@@ -141,7 +141,7 @@ export default function StudentCommandCentre() {
                 <Link
                   key={prompt}
                   href={`/chat?q=${encodeURIComponent(prompt)}`}
-                  className="text-xs px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 text-slate-300 hover:text-sky-300 hover:border-sky-500/40 transition"
+                  className="text-xs px-3 py-1.5 rounded-sm bg-slate-900/90 border border-slate-800 text-slate-300 hover:text-sky-300 hover:border-sky-500/40 transition"
                 >
                   {prompt}
                 </Link>
@@ -151,21 +151,21 @@ export default function StudentCommandCentre() {
 
           {/* Live System Telemetry Strip */}
           <div className="mt-10 grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-4 rounded-xl bg-[#111827] border border-slate-800">
+            <div className="p-4 rounded-sm bg-[#111827] border border-slate-800">
               <div className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Indexed Documents</div>
               <div className="mt-1 text-2xl font-bold text-white">
                 {loading ? '—' : indexedDocs.length}
               </div>
               <div className="mt-0.5 text-[11px] text-slate-500">{documents.length} total uploaded</div>
             </div>
-            <div className="p-4 rounded-xl bg-[#111827] border border-slate-800">
+            <div className="p-4 rounded-sm bg-[#111827] border border-slate-800">
               <div className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Notices &amp; Circulars</div>
               <div className="mt-1 text-2xl font-bold text-sky-400">
                 {loading ? '—' : noticeDocs.length}
               </div>
               <div className="mt-0.5 text-[11px] text-slate-500">Active indexed circulars</div>
             </div>
-            <div className="p-4 rounded-xl bg-[#111827] border border-slate-800">
+            <div className="p-4 rounded-sm bg-[#111827] border border-slate-800">
               <div className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Policy Conflicts</div>
               <div className="mt-1 text-2xl font-bold text-amber-400">
                 {loading ? '—' : conflicts.filter((c) => c.review_status === 'pending').length}
@@ -174,7 +174,7 @@ export default function StudentCommandCentre() {
             </div>
             <Link
               href="/policies"
-              className="p-4 rounded-xl bg-[#111827] border border-slate-800 hover:border-indigo-500/50 transition group flex flex-col justify-between"
+              className="p-4 rounded-sm bg-[#111827] border border-slate-800 hover:border-indigo-500/50 transition group flex flex-col justify-between"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-medium text-indigo-300 uppercase tracking-wider">Policy Intelligence</span>
@@ -192,7 +192,7 @@ export default function StudentCommandCentre() {
       {/* Main Command Centre Grid */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
         {loadError && (
-          <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+          <div className="p-4 rounded-sm bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>{loadError}</span>
           </div>
@@ -247,7 +247,7 @@ export default function StudentCommandCentre() {
                 askTopic="What student resources, hostel, and library rules are available?"
               />
               {/* Official BMSIT Reference Card */}
-              <div className="p-5 rounded-2xl bg-[#111827] border border-slate-800 flex flex-col justify-between">
+              <div className="p-5 rounded-sm bg-[#111827] border border-slate-800 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <h2 className="text-sm font-bold text-white flex items-center gap-2">
@@ -260,7 +260,7 @@ export default function StudentCommandCentre() {
                     {categories.slice(0, 12).map((cat) => (
                       <span
                         key={cat.id}
-                        className={`text-[11px] px-2 py-0.5 rounded-md border ${
+                        className={`text-[11px] px-2 py-0.5 rounded-sm border ${
                           cat.indexed_count > 0
                             ? 'bg-sky-500/10 border-sky-500/30 text-sky-300'
                             : 'bg-slate-900 border-slate-800 text-slate-500'
@@ -290,7 +290,7 @@ export default function StudentCommandCentre() {
             </div>
 
             {/* Recently Uploaded Documents */}
-            <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800">
+            <div className="p-6 rounded-sm bg-[#111827] border border-slate-800">
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="text-base font-bold text-white flex items-center gap-2">
@@ -320,7 +320,7 @@ export default function StudentCommandCentre() {
                     <Link
                       key={doc.id}
                       href={`/chat?q=${encodeURIComponent(`Summarize ${doc.title}`)}`}
-                      className="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-slate-600 transition flex flex-col justify-between gap-2"
+                      className="p-3.5 rounded-sm bg-slate-900/70 border border-slate-800 hover:border-slate-600 transition flex flex-col justify-between gap-2"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
@@ -371,7 +371,7 @@ function DashboardSectionCard({
   askTopic: string;
 }) {
   return (
-    <div className="p-5 rounded-2xl bg-[#111827] border border-slate-800 flex flex-col justify-between">
+    <div className="p-5 rounded-sm bg-[#111827] border border-slate-800 flex flex-col justify-between">
       <div>
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-bold text-white flex items-center gap-2">
@@ -382,7 +382,7 @@ function DashboardSectionCard({
         </div>
 
         {docs.length === 0 ? (
-          <div className="py-5 px-3 rounded-xl bg-slate-900/50 border border-slate-800/80 text-xs text-slate-500">
+          <div className="py-5 px-3 rounded-sm bg-slate-900/50 border border-slate-800/80 text-xs text-slate-500">
             {emptyText}
           </div>
         ) : (
@@ -391,7 +391,7 @@ function DashboardSectionCard({
               <li key={d.id}>
                 <Link
                   href={`/chat?q=${encodeURIComponent(`What are the key details in ${d.title}?`)}`}
-                  className="block p-2.5 rounded-xl bg-slate-900/70 border border-slate-800/80 hover:border-slate-600 transition"
+                  className="block p-2.5 rounded-sm bg-slate-900/70 border border-slate-800/80 hover:border-slate-600 transition"
                 >
                   <div className="text-xs font-medium text-slate-200 truncate">{d.title}</div>
                   <div className="mt-1 flex items-center justify-between text-[10px] text-slate-500">

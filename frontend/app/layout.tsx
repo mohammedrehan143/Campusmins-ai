@@ -132,12 +132,12 @@ export default function RootLayout({
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
             {/* Brand Logo */}
             <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-              <div className="h-9 w-9 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 group-hover:bg-sky-500/25 transition-colors">
+              <div className="h-9 w-9 rounded-sm bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 group-hover:bg-sky-500/25 transition-colors">
                 <GraduationCap className="h-5 w-5" />
               </div>
               <div>
                 <span className="font-bold text-base sm:text-lg text-slate-100 tracking-tight flex items-center gap-1.5">
-                  CampusMind <span className="text-[11px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold border border-indigo-400/30">BMSIT&amp;M</span>
+                  CampusMind <span className="text-[11px] px-1.5 py-0.5 rounded-sm bg-slate-800 text-slate-300 font-semibold border border-slate-700">BMSIT&amp;M</span>
                 </span>
               </div>
             </Link>
@@ -151,7 +151,7 @@ export default function RootLayout({
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium transition ${
                       isActive
                         ? 'bg-slate-800 text-sky-300 border border-slate-700'
                         : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
@@ -171,9 +171,8 @@ export default function RootLayout({
                 onClick={() => setIsMenuOpen((prev) => !prev)}
                 aria-expanded={isMenuOpen}
                 aria-label="Toggle navigation menu"
-                className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700/80 text-slate-200 hover:bg-slate-800 hover:border-slate-600 transition font-medium text-sm focus:outline-none"
+                className="flex items-center gap-2 px-3 py-2 rounded-sm bg-slate-900 border border-slate-700/80 text-slate-200 hover:bg-slate-800 hover:border-slate-600 transition font-medium text-sm focus:outline-none"
               >
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
                 <span className="font-semibold text-xs text-slate-200 capitalize">{role.replace('_', ' ')}</span>
                 {isMenuOpen ? (
                   <X className="h-4 w-4 text-slate-400" />
@@ -184,14 +183,13 @@ export default function RootLayout({
 
               {/* Dropdown Menu Popup */}
               {isMenuOpen && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-[#111827] border border-slate-700/80 shadow-2xl overflow-hidden z-50">
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-sm bg-[#111827] border border-slate-700/80 overflow-hidden z-50">
                   {/* Status & User Header */}
                   <div className="p-4 bg-slate-900/80 border-b border-slate-800">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-semibold text-emerald-300">
-                        <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                        Hybrid RAG Active
-                      </div>
+                      <span className="text-[11px] font-semibold text-slate-300">
+                        Account &amp; Workspace
+                      </span>
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                         BMSIT&amp;M
                       </span>
@@ -199,11 +197,11 @@ export default function RootLayout({
 
                     {isAuthenticated && userEmail && (
                       <div className="mt-2.5 flex items-center gap-2 text-xs text-slate-300">
-                        <div className="h-6 w-6 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-[10px]">
+                        <div className="h-6 w-6 rounded-sm bg-sky-600 text-white flex items-center justify-center font-bold text-[10px]">
                           {userEmail[0].toUpperCase()}
                         </div>
                         <span className="truncate font-medium">{userEmail}</span>
-                        <span className="ml-auto text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/25">
+                        <span className="ml-auto text-[10px] uppercase font-bold px-1.5 py-0.5 rounded-sm bg-slate-800 text-sky-300 border border-slate-700">
                           {role.replace('_', ' ')}
                         </span>
                       </div>
@@ -258,10 +256,7 @@ export default function RootLayout({
                   <div className="p-3 bg-slate-900/60 border-t border-slate-800">
                     <div className="flex items-center justify-between mb-2 px-1">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Demo Active Role
-                      </span>
-                      <span className="text-[10px] text-sky-400 font-medium">
-                        RBAC Simulation
+                        Switch Role
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -277,14 +272,13 @@ export default function RootLayout({
                             key={r.id}
                             type="button"
                             onClick={() => switchRole(r.id as any)}
-                            className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left transition flex items-center justify-between ${
+                            className={`px-2.5 py-1.5 rounded-sm text-xs font-semibold text-left transition flex items-center justify-between ${
                               isCurrent
-                                ? 'bg-sky-600 text-white shadow-sm'
+                                ? 'bg-sky-600 text-white'
                                 : 'bg-slate-800 border border-slate-700 text-slate-300 hover:bg-slate-700 hover:text-white'
                             }`}
                           >
                             <span>{r.label}</span>
-                            {isCurrent && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
                           </button>
                         );
                       })}
@@ -297,7 +291,7 @@ export default function RootLayout({
                       <button
                         type="button"
                         onClick={handleLogout}
-                        className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-rose-500/30 text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 transition"
+                        className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-sm border border-rose-500/30 text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 transition"
                       >
                         <LogOut className="h-3.5 w-3.5" />
                         <span>Sign Out</span>
@@ -306,7 +300,7 @@ export default function RootLayout({
                       <Link
                         href="/auth"
                         onClick={() => setIsMenuOpen(false)}
-                        className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shadow-sm transition"
+                        className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-sm bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition"
                       >
                         <LogIn className="h-3.5 w-3.5" />
                         <span>Sign In to CampusMind</span>

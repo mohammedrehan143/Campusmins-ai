@@ -135,7 +135,7 @@ export default function PolicyComparisonPage() {
           <div>
             <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-300 mb-1">
               <Sparkles className="h-3.5 w-3.5" />
-              <span>Signature Intelligence</span>
+              <span>Policy Comparison</span>
             </div>
             <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
               <Scale className="h-6 w-6 text-sky-400" />
@@ -148,7 +148,7 @@ export default function PolicyComparisonPage() {
         </div>
 
         {/* Comparison Engine Controls */}
-        <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800 shadow-lg space-y-4">
+        <div className="p-6 rounded-sm bg-[#111827] border border-slate-800 space-y-4">
           <h2 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
             <GitCompare className="h-4 w-4 text-sky-400" />
             Select or Upload Two Documents to Compare
@@ -162,7 +162,7 @@ export default function PolicyComparisonPage() {
           ) : (
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+                <div className="p-4 rounded-sm bg-slate-900/70 border border-slate-800 space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold text-slate-200">Document A (Baseline / Older)</label>
                     {canUpload && (
@@ -181,7 +181,7 @@ export default function PolicyComparisonPage() {
                   <select
                     value={docAId}
                     onChange={(e) => setDocAId(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-700 text-xs text-slate-100 focus:ring-2 focus:ring-sky-500 bg-[#0B1120]"
+                    className="w-full px-3 py-2.5 rounded-sm border border-slate-700 text-xs text-slate-100 focus:ring-2 focus:ring-sky-500 bg-[#0B1120]"
                   >
                     {documents.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -191,7 +191,7 @@ export default function PolicyComparisonPage() {
                   </select>
                 </div>
 
-                <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+                <div className="p-4 rounded-sm bg-slate-900/70 border border-slate-800 space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold text-slate-200">Document B (Comparison / Newer)</label>
                     {canUpload && (
@@ -210,7 +210,7 @@ export default function PolicyComparisonPage() {
                   <select
                     value={docBId}
                     onChange={(e) => setDocBId(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-700 text-xs text-slate-100 focus:ring-2 focus:ring-sky-500 bg-[#0B1120]"
+                    className="w-full px-3 py-2.5 rounded-sm border border-slate-700 text-xs text-slate-100 focus:ring-2 focus:ring-sky-500 bg-[#0B1120]"
                   >
                     {documents.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -227,12 +227,12 @@ export default function PolicyComparisonPage() {
                   value={topicFocus}
                   onChange={(e) => setTopicFocus(e.target.value)}
                   placeholder="Optional focus (e.g., attendance %, backlog eligibility, exam fees, deadlines)..."
-                  className="flex-1 px-3.5 py-2 rounded-xl bg-[#0B1120] border border-slate-700 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  className="flex-1 px-3.5 py-2 rounded-sm bg-[#0B1120] border border-slate-700 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500"
                 />
                 <button
                   onClick={handleCompare}
                   disabled={isComparing || !docAId || !docBId || docAId === docBId}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-sky-600 text-white font-semibold text-xs hover:bg-sky-500 disabled:opacity-50 transition shadow-sm shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-sm bg-sky-600 text-white font-semibold text-xs hover:bg-sky-500 disabled:opacity-50 transition shrink-0"
                 >
                   {isComparing ? (
                     <>
@@ -251,7 +251,7 @@ export default function PolicyComparisonPage() {
           )}
 
           {compareError && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+            <div className="p-3 rounded-sm bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span>{compareError}</span>
             </div>
@@ -261,7 +261,7 @@ export default function PolicyComparisonPage() {
           {comparisonResult && (
             <div className="mt-6 pt-6 border-t border-slate-800 space-y-6">
               {/* Summary & Newer Document Banner */}
-              <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
+              <div className="p-4 rounded-sm bg-slate-900/90 border border-slate-800 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     {comparisonResult.has_conflicts ? (
@@ -299,19 +299,19 @@ export default function PolicyComparisonPage() {
 
               {/* Change Counts */}
               <div className="grid grid-cols-3 gap-3">
-                <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+                <div className="p-3.5 rounded-sm bg-emerald-500/10 border border-emerald-500/25">
                   <div className="text-[11px] text-emerald-300 font-semibold flex items-center gap-1.5">
                     <PlusCircle className="h-3.5 w-3.5" /> Added Rules
                   </div>
                   <div className="text-xl font-bold text-white mt-1">{addedRules.length}</div>
                 </div>
-                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25">
+                <div className="p-3.5 rounded-sm bg-amber-500/10 border border-amber-500/25">
                   <div className="text-[11px] text-amber-300 font-semibold flex items-center gap-1.5">
                     <RefreshCw className="h-3.5 w-3.5" /> Modified Rules
                   </div>
                   <div className="text-xl font-bold text-white mt-1">{modifiedRules.length}</div>
                 </div>
-                <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25">
+                <div className="p-3.5 rounded-sm bg-rose-500/10 border border-rose-500/25">
                   <div className="text-[11px] text-rose-300 font-semibold flex items-center gap-1.5">
                     <MinusCircle className="h-3.5 w-3.5" /> Removed Rules
                   </div>
@@ -321,13 +321,13 @@ export default function PolicyComparisonPage() {
 
               {/* Structured Side-by-Side Diff Cards */}
               {addedRules.length + removedRules.length + modifiedRules.length === 0 ? (
-                <div className="p-5 rounded-xl bg-slate-900/60 border border-slate-800 text-xs text-slate-400">
+                <div className="p-5 rounded-sm bg-slate-900/60 border border-slate-800 text-xs text-slate-400">
                   No concrete rule additions, removals, or modifications were detected across the indexed text of these two documents.
                 </div>
               ) : (
                 <div className="space-y-3">
                   {[...modifiedRules, ...addedRules, ...removedRules].map((item: PolicyChangeItem, idx: number) => (
-                    <div key={idx} className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3">
+                    <div key={idx} className="p-4 rounded-sm bg-slate-900/80 border border-slate-800 space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-white">{item.topic}</span>
                         <span
@@ -344,7 +344,7 @@ export default function PolicyComparisonPage() {
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                        <div className="p-3 rounded-lg bg-[#0B1120] border border-slate-800">
+                        <div className="p-3 rounded-sm bg-[#0B1120] border border-slate-800">
                           <div className="text-[10px] font-semibold text-slate-500 uppercase mb-1">
                             {comparisonResult.document_a_title}
                           </div>
@@ -360,7 +360,7 @@ export default function PolicyComparisonPage() {
                           )}
                         </div>
 
-                        <div className="p-3 rounded-lg bg-[#0B1120] border border-slate-800">
+                        <div className="p-3 rounded-sm bg-[#0B1120] border border-slate-800">
                           <div className="text-[10px] font-semibold text-slate-500 uppercase mb-1">
                             {comparisonResult.document_b_title}
                           </div>
@@ -377,7 +377,7 @@ export default function PolicyComparisonPage() {
                         </div>
                       </div>
 
-                      <div className="text-xs text-slate-300 bg-slate-800/50 rounded-lg px-3 py-2 border border-slate-700/60">
+                      <div className="text-xs text-slate-300 bg-slate-800/50 rounded-sm px-3 py-2 border border-slate-700/60">
                         <span className="font-semibold text-sky-300">Practical Impact: </span>
                         {item.practical_impact}
                       </div>
@@ -400,7 +400,7 @@ export default function PolicyComparisonPage() {
           </div>
 
           {conflicts.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-[#111827] border border-slate-800 text-center text-slate-400 text-sm">
+            <div className="p-8 rounded-sm bg-[#111827] border border-slate-800 text-center text-slate-400 text-sm">
               No policy conflicts detected across active documents.
             </div>
           ) : (
@@ -408,7 +408,7 @@ export default function PolicyComparisonPage() {
               {conflicts.map((cf) => (
                 <div
                   key={cf.id}
-                  className="p-5 rounded-2xl bg-[#111827] border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="p-5 rounded-sm bg-[#111827] border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="space-y-1.5 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -448,13 +448,13 @@ export default function PolicyComparisonPage() {
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={() => handleUpdateStatus(cf.id, 'confirmed_superseded')}
-                        className="px-3 py-1.5 rounded-lg bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 border border-sky-500/30 text-xs font-semibold transition flex items-center gap-1"
+                        className="px-3 py-1.5 rounded-sm bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 border border-sky-500/30 text-xs font-semibold transition flex items-center gap-1"
                       >
                         <Check className="h-3.5 w-3.5" /> Confirm Supersession
                       </button>
                       <button
                         onClick={() => handleUpdateStatus(cf.id, 'dismissed')}
-                        className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs font-semibold transition flex items-center gap-1"
+                        className="px-3 py-1.5 rounded-sm bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs font-semibold transition flex items-center gap-1"
                       >
                         <X className="h-3.5 w-3.5" /> Dismiss
                       </button>
