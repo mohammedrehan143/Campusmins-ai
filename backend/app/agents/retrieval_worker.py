@@ -132,6 +132,60 @@ class RetrievalWorkerAgent:
                     existing["rrf_score"] = max(existing["rrf_score"], result.rrf_score)
 
         original_query = state["query"]
+        query_tokens = {
+            t.casefold() for t in re.findall(r"[\w]+", original_query)
+            if t.casefold() not in self.QUERY_STOPWORDS and len(t) > 2
+        }
+
+        # Direct title/filename lookup so asking about a specific uploaded document always finds it
+        if query_tokens:
+            from app.database.models import Document, DocumentChunk
+            candidate_docs = (
+                self.db.query(Document)
+                .filter(Document.processing_status == "indexed")
+                .all()
+            )
+            for doc_obj in candidate_docs:
+                title_text = f"{doc_obj.title or ''} {doc_obj.filename or ''}".casefold()
+                title_tokens = set(re.findall(r"[\w]+", title_text))
+                matched = query_tokens.intersection(title_tokens)
+                if len(matched) >= 1:
+                    doc_chunks = (
+                        self.db.query(DocumentChunk)
+                        .filter(DocumentChunk.document_id == doc_obj.id)
+                        .order_by(DocumentChunk.chunk_index.asc())
+                        .limit(4)
+                        .all()
+                    )
+                    for idx_c, c in enumerate(doc_chunks):
+                        cid = str(c.id)
+                        boost = 0.45 * len(matched) - (idx_c * 0.01)
+                        if cid not in all_evidences:
+                            all_evidences[cid] = {
+                                "chunk_id": cid,
+                                "document_id": str(doc_obj.id),
+                                "content": c.content,
+                                "page_number": c.page_number,
+                                "section_title": c.section_title or "General",
+                                "document_title": doc_obj.title,
+                                "filename": doc_obj.filename,
+                                "document_version": doc_obj.version or "1.0",
+                                "document_category": doc_obj.document_category,
+                                "academic_year": doc_obj.academic_year,
+                                "document_status": doc_obj.status,
+                                "source_url": c.metadata_json.get("source_url") if isinstance(c.metadata_json, dict) else None,
+                                "score": 0.75 + boost,
+                                "query_hits": 2,
+                                "vector_rank": 1,
+                                "vector_score": 0.85,
+                                "keyword_rank": 1,
+                                "keyword_score": 0.85,
+                                "rrf_score": 0.05,
+                            }
+                        else:
+                            all_evidences[cid]["score"] = float(all_evidences[cid].get("score") or 0.0) + boost
+                            all_evidences[cid]["query_hits"] = int(all_evidences[cid].get("query_hits") or 1) + 1
+
         relevant_evidence = [
             evidence for evidence in all_evidences.values()
             if self._is_relevant_candidate(original_query, evidence)

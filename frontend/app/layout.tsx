@@ -103,7 +103,7 @@ export default function RootLayout({
     setIsMenuOpen(false);
   };
 
-  const restrictedForStudent = ['/documents', '/evaluation', '/admin'];
+  const restrictedForStudent = ['/documents', '/evaluation', '/admin', '/policies'];
   useEffect(() => {
     if (role === 'student' && restrictedForStudent.some((prefix) => pathname?.startsWith(prefix))) {
       router.replace('/chat');
@@ -113,7 +113,7 @@ export default function RootLayout({
   const allNavLinks = [
     { href: '/chat', label: 'AI Chat', desc: 'Query regulations & policies', icon: MessageSquare, hideForStudent: false },
     { href: '/documents', label: 'Documents', desc: 'Browse institutional circulars', icon: BookOpen, hideForStudent: true },
-    { href: '/policies', label: 'Policy Intelligence', desc: 'Audit & detect conflicts', icon: Scale, hideForStudent: false },
+    { href: '/policies', label: 'Policy Intelligence', desc: 'Audit & detect conflicts', icon: Scale, hideForStudent: true },
     { href: '/evaluation', label: 'Evaluation Lab', desc: 'Benchmark retrieval & citations', icon: BarChart3, hideForStudent: true },
     { href: '/admin', label: 'Admin', desc: 'Manage access & system settings', icon: ShieldCheck, hideForStudent: true },
   ];

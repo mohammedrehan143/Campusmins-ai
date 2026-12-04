@@ -91,8 +91,8 @@ export default function StudentCommandCentre() {
   const quickPrompts = [
     'What is the minimum attendance requirement for semester exams?',
     'Am I eligible for placements with 1 active backlog?',
-    'Compare old and new attendance circulars',
     'How do supplementary lab exam rules work?',
+    'Summarize the recently uploaded circulars',
   ];
 
   return (
@@ -150,7 +150,7 @@ export default function StudentCommandCentre() {
           </div>
 
           {/* Live System Telemetry Strip */}
-          <div className="mt-10 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="mt-10 grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-4 rounded-sm bg-[#111827] border border-slate-800">
               <div className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Indexed Documents</div>
               <div className="mt-1 text-2xl font-bold text-white">
@@ -165,24 +165,17 @@ export default function StudentCommandCentre() {
               </div>
               <div className="mt-0.5 text-[11px] text-slate-500">Active indexed circulars</div>
             </div>
-            <div className="p-4 rounded-sm bg-[#111827] border border-slate-800">
-              <div className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Policy Conflicts</div>
-              <div className="mt-1 text-2xl font-bold text-amber-400">
-                {loading ? '—' : conflicts.filter((c) => c.review_status === 'pending').length}
-              </div>
-              <div className="mt-0.5 text-[11px] text-slate-500">Pending review</div>
-            </div>
             <Link
-              href="/policies"
-              className="p-4 rounded-sm bg-[#111827] border border-slate-800 hover:border-indigo-500/50 transition group flex flex-col justify-between"
+              href="/chat"
+              className="p-4 rounded-sm bg-[#111827] border border-slate-800 hover:border-sky-500/50 transition group flex flex-col justify-between"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium text-indigo-300 uppercase tracking-wider">Policy Intelligence</span>
-                <Scale className="h-4 w-4 text-indigo-400 group-hover:scale-110 transition-transform" />
+                <span className="text-[11px] font-medium text-sky-300 uppercase tracking-wider">AI Chat Assistant</span>
+                <MessageSquare className="h-4 w-4 text-sky-400" />
               </div>
               <div className="mt-2 text-xs font-semibold text-slate-200 flex items-center gap-1">
-                <span>Compare two circulars</span>
-                <ArrowRight className="h-3.5 w-3.5 text-indigo-400" />
+                <span>Ask questions with PDF citations</span>
+                <ArrowRight className="h-3.5 w-3.5 text-sky-400" />
               </div>
             </Link>
           </div>
