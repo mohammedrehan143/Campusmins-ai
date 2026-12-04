@@ -1,0 +1,443 @@
+[
+  {
+    "id": "college_full_name",
+    "category": "COLLEGE INFORMATION",
+    "question_variations": [
+      "What is the full form of BMSIT?",
+      "What does BMSIT stand for?",
+      "What is the full name of BMSIT&M?",
+      "Full institution name of BMSIT"
+    ],
+    "keywords": ["full form", "stand for", "full name", "bmsit", "bmsit&m", "institution name"],
+    "answer": "BMSIT&M stands for BMS Institute of Technology and Management, located in Bengaluru, Karnataka.",
+    "source": "Official BMSIT website",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "college_location",
+    "category": "COLLEGE INFORMATION",
+    "question_variations": [
+      "Where is BMSIT located?",
+      "Where is our college?",
+      "Location of BMSIT?",
+      "What is the address of BMSIT&M?"
+    ],
+    "keywords": ["where", "located", "location", "address", "avalahalli", "yelahanka", "bengaluru", "bangalore"],
+    "answer": "BMS Institute of Technology and Management is located in Avalahalli, Yelahanka, Bengaluru, Karnataka.",
+    "source": "Official BMSIT website",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "college_website",
+    "category": "COLLEGE INFORMATION",
+    "question_variations": [
+      "What is the official website of BMSIT?",
+      "BMSIT website link",
+      "Where can I find the official BMSIT portal?"
+    ],
+    "keywords": ["website", "official website", "url", "link", "bmsit.ac.in"],
+    "answer": "The official website of BMS Institute of Technology and Management is https://bmsit.ac.in/.",
+    "source": "Official BMSIT website",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "college_overview",
+    "category": "COLLEGE INFORMATION",
+    "question_variations": [
+      "Tell me about BMSIT.",
+      "About our college.",
+      "What is BMSIT?",
+      "Give an overview of BMS Institute of Technology and Management."
+    ],
+    "keywords": ["tell me about", "about", "overview", "bmsit", "college", "institute"],
+    "answer": "BMS Institute of Technology and Management (BMSIT&M) is an autonomous engineering and management institution located in Avalahalli, Yelahanka, Bengaluru, offering undergraduate, postgraduate, and research programmes.",
+    "source": "Official BMSIT website",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "college_vision_mission",
+    "category": "COLLEGE INFORMATION",
+    "question_variations": [
+      "What is the vision and mission of BMSIT?",
+      "Tell me BMSIT's vision",
+      "What is the mission of our college?"
+    ],
+    "keywords": ["vision", "mission", "goal", "values"],
+    "answer": "BMSIT&M's vision is to emerge as one of the finest technical institutions of higher learning to develop technically competent, ethical, and environment-friendly engineering professionals; its mission is to accomplish a stimulating learning environment through high-quality academic instruction, innovation, and industry-institute interface.",
+    "source": "Official BMSIT website",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "departments_overview",
+    "category": "DEPARTMENTS",
+    "question_variations": [
+      "What departments are available?",
+      "How many departments are there?",
+      "List all departments in BMSIT",
+      "Which engineering branches are in BMSIT?"
+    ],
+    "keywords": ["departments", "branches", "how many departments", "available departments", "streams"],
+    "answer": "BMSIT&M offers 8 undergraduate engineering departments—AIML, CSE, ISE, ECE, EEE, Mechanical Engineering, Civil Engineering, and Computer Science & Business Systems—along with postgraduate MCA and MBA departments.",
+    "source": "Official BMSIT website",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "dept_aiml",
+    "category": "DEPARTMENTS",
+    "question_variations": [
+      "Tell me about AIML.",
+      "What is the AIML department at BMSIT?",
+      "About Artificial Intelligence and Machine Learning department"
+    ],
+    "keywords": ["aiml", "artificial intelligence", "machine learning", "about aiml"],
+    "answer": "The Department of Artificial Intelligence and Machine Learning (AIML) at BMSIT&M offers a B.E. programme focused on AI, machine learning, data science, and intelligent systems, headed by Dr. Anupama H. S.",
+    "source": "Official BMSIT AIML Department page",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "dept_cse",
+    "category": "DEPARTMENTS",
+    "question_variations": [
+      "Tell me about CSE.",
+      "What is the CSE department at BMSIT?",
+      "About Computer Science and Engineering department"
+    ],
+    "keywords": ["cse", "computer science", "about cse"],
+    "answer": "The Department of Computer Science and Engineering (CSE) at BMSIT&M offers B.E. and M.Tech programmes in computing, software systems, and emerging technologies, headed by Dr. Satish Kumar T.",
+    "source": "Official BMSIT CSE Department page",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "dept_ise",
+    "category": "DEPARTMENTS",
+    "question_variations": [
+      "Tell me about ISE.",
+      "About Information Science and Engineering department"
+    ],
+    "keywords": ["ise", "information science"],
+    "answer": "The Department of Information Science and Engineering (ISE) at BMSIT&M offers a B.E. programme focused on information systems, software engineering, and data technologies, headed by Dr. Surekha K. B.",
+    "source": "Official BMSIT ISE Department page",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "dept_ece",
+    "category": "DEPARTMENTS",
+    "question_variations": [
+      "Tell me about ECE.",
+      "About Electronics and Communication Engineering department"
+    ],
+    "keywords": ["ece", "electronics", "communication"],
+    "answer": "The Department of Electronics and Communication Engineering (ECE) at BMSIT&M offers B.E. and M.Tech (VLSI System Design) programmes, headed by Dr. A. Shobha Rani.",
+    "source": "Official BMSIT ECE Department page",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "dept_eee",
+    "category": "DEPARTMENTS",
+    "question_variations": [
+      "Tell me about EEE.",
+      "About Electrical and Electronics Engineering department"
+    ],
+    "keywords": ["eee", "electrical", "electronics"],
+    "answer": "The Department of Electrical and Electronics Engineering (EEE) at BMSIT&M offers a B.E. programme in power systems, control, and electrical engineering, headed by Dr. Prashanth N. A.",
+    "source": "Official BMSIT EEE Department page",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "dept_me",
+    "category": "DEPARTMENTS",
+    "question_variations": [
+      "Tell me about Mechanical Engineering.",
+      "About ME department at BMSIT"
+    ],
+    "keywords": ["mechanical", "mech", "me department"],
+    "answer": "The Department of Mechanical Engineering at BMSIT&M offers a B.E. programme covering design, thermal, and manufacturing engineering, headed by Dr. G. L. Anantha Krishna.",
+    "source": "Official BMSIT Mechanical Engineering Department page",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "dept_cv",
+    "category": "DEPARTMENTS",
+    "question_variations": [
+      "Tell me about Civil Engineering.",
+      "About Civil department at BMSIT"
+    ],
+    "keywords": ["civil", "civil engineering"],
+    "answer": "The Department of Civil Engineering at BMSIT&M offers a B.E. programme in structural, environmental, and infrastructure engineering, headed by Dr. G. Aruna.",
+    "source": "Official BMSIT Civil Engineering Department page",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "dept_csbs_pg",
+    "category": "DEPARTMENTS",
+    "question_variations": [
+      "What other departments exist in BMSIT?",
+      "Does BMSIT have CSBS, MCA, or MBA?"
+    ],
+    "keywords": ["csbs", "mca", "mba", "business systems", "other departments"],
+    "answer": "In addition to core engineering branches, BMSIT&M offers Computer Science & Business Systems (CSBS) at the undergraduate level and dedicated postgraduate departments for MCA and MBA.",
+    "source": "Official BMSIT website",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "hod_aiml",
+    "category": "DEPARTMENT INFORMATION",
+    "question_variations": [
+      "Who is the AIML HOD?",
+      "AIML HOD?",
+      "Who heads the AIML department?",
+      "Head of Department of AIML"
+    ],
+    "keywords": ["hod", "head", "aiml", "aiml hod", "head of aiml"],
+    "answer": "The Head of the Department of Artificial Intelligence and Machine Learning (AIML) at BMSIT&M is Dr. Anupama H. S.",
+    "source": "Official BMSIT Administration & Department records",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "hod_cse",
+    "category": "DEPARTMENT INFORMATION",
+    "question_variations": [
+      "Who is the CSE HOD?",
+      "CSE HOD?",
+      "Who heads the CSE department?",
+      "Head of Department of Computer Science"
+    ],
+    "keywords": ["hod", "head", "cse", "cse hod", "head of cse", "computer science hod"],
+    "answer": "The Head of the Department of Computer Science and Engineering (CSE) at BMSIT&M is Dr. Satish Kumar T.",
+    "source": "Official BMSIT Administration & Department records",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "hod_other_depts",
+    "category": "DEPARTMENT INFORMATION",
+    "question_variations": [
+      "Who are the HODs of ISE, ECE, EEE, Mechanical, and Civil?",
+      "List department HODs at BMSIT"
+    ],
+    "keywords": ["hods", "heads of department", "ise hod", "ece hod", "eee hod", "mechanical hod", "civil hod"],
+    "answer": "Verified BMSIT&M department heads include Dr. Surekha K. B. (ISE), Dr. A. Shobha Rani (ECE), Dr. Prashanth N. A. (EEE), Dr. G. L. Anantha Krishna (Mechanical), and Dr. G. Aruna (Civil).",
+    "source": "Official BMSIT Administration & Department records",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "programmes_offered",
+    "category": "ACADEMICS",
+    "question_variations": [
+      "What programmes does BMSIT offer?",
+      "What courses are offered at BMSIT?",
+      "What undergraduate and postgraduate programmes are available?"
+    ],
+    "keywords": ["programmes", "programs", "courses", "degrees", "be", "btech", "mtech", "mca", "mba", "undergraduate", "postgraduate"],
+    "answer": "BMSIT&M offers undergraduate B.E. programmes across 8 engineering streams (AIML, CSE, ISE, ECE, EEE, Mechanical, Civil, and CSBS) and postgraduate programmes in M.Tech (CSE, Cyber Security, VLSI System Design), MCA, and MBA.",
+    "source": "Official BMSIT Academics page",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "autonomous_status",
+    "category": "ACADEMICS",
+    "question_variations": [
+      "Is BMSIT autonomous?",
+      "What is BMSIT's affiliation and accreditation?",
+      "Is BMSIT affiliated to VTU?"
+    ],
+    "keywords": ["autonomous", "vtu", "ugc", "aicte", "naac", "nba", "affiliation", "accreditation"],
+    "answer": "Yes, BMSIT&M is an autonomous institution affiliated to VTU, approved by AICTE, conferred autonomous status by UGC, accredited with NAAC 'A' Grade, and has NBA-accredited programmes.",
+    "source": "Official BMSIT website",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "academic_structure",
+    "category": "ACADEMICS",
+    "question_variations": [
+      "How does the autonomous academic structure work at BMSIT?",
+      "What is Outcome Based Education at BMSIT?"
+    ],
+    "keywords": ["academic structure", "obe", "outcome based", "curriculum", "syllabus"],
+    "answer": "As an autonomous institution, BMSIT&M designs its own industry-aligned curriculum under Outcome-Based Education (OBE) with emphasis on skill development and internships.",
+    "source": "Official BMSIT Academics page",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "facilities_overview",
+    "category": "FACILITIES",
+    "question_variations": [
+      "What facilities are available?",
+      "What campus facilities does BMSIT have?",
+      "Tell me about BMSIT infrastructure"
+    ],
+    "keywords": ["facilities", "campus facilities", "infrastructure", "amenities"],
+    "answer": "BMSIT&M provides a central library and digital resource centre, departmental laboratories, boys' and girls' hostels, indoor and outdoor sports facilities, a gymnasium, campus transportation, student clubs, and a Career Development Centre for placements.",
+    "source": "Official BMSIT Campus Facilities page",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "facility_library",
+    "category": "FACILITIES",
+    "question_variations": [
+      "Does BMSIT have a library?",
+      "Tell me about the BMSIT library.",
+      "What resources are in the library?"
+    ],
+    "keywords": ["library", "books", "digital library", "e-resources", "koha", "nptel"],
+    "answer": "Yes, BMSIT&M has an automated Library & Information Resource Centre with over 75,000 volumes, e-books, e-journals, a digital library for NPTEL and e-resources, and extended reference hours during examinations.",
+    "source": "Official BMSIT Library page",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "facility_hostel",
+    "category": "FACILITIES",
+    "question_variations": [
+      "Does BMSIT have hostel facilities?",
+      "Tell me about BMSIT hostels.",
+      "Is hostel available for boys and girls?"
+    ],
+    "keywords": ["hostel", "hostels", "accommodation", "dormitory", "boys hostel", "girls hostel"],
+    "answer": "Yes, BMSIT&M provides three boys' hostels on campus and a girls' hostel nearby in Yelahanka 4th Phase, equipped with Wi-Fi, CCTV security, solar water heating, gym access, and recreation facilities.",
+    "source": "Official BMSIT Hostel page",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "facility_labs",
+    "category": "FACILITIES",
+    "question_variations": [
+      "Does BMSIT have laboratories?",
+      "Tell me about lab facilities at BMSIT"
+    ],
+    "keywords": ["laboratory", "laboratories", "labs", "research labs"],
+    "answer": "BMSIT&M has dedicated departmental and research laboratories across its engineering and postgraduate departments to support hands-on coursework, projects, and innovation.",
+    "source": "Official BMSIT website",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "facility_sports",
+    "category": "FACILITIES",
+    "question_variations": [
+      "What sports facilities are available at BMSIT?",
+      "Does BMSIT have a gym or sports ground?"
+    ],
+    "keywords": ["sports", "gym", "gymnasium", "cricket", "football", "badminton", "fitness"],
+    "answer": "BMSIT&M offers outdoor sports facilities (including cricket, football, and volleyball), indoor games (badminton, table tennis, and chess), and an on-campus gymnasium.",
+    "source": "Official BMSIT Sports & Campus Life page",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "facility_transport",
+    "category": "FACILITIES",
+    "question_variations": [
+      "Does BMSIT provide transportation?",
+      "How is bus connectivity to BMSIT?"
+    ],
+    "keywords": ["transport", "transportation", "bus", "shuttle", "commute"],
+    "answer": "BMSIT&M provides institutional transport services—especially for off-campus and girls' hostel students—and the campus on Doddaballapur Main Road in Yelahanka is also served by BMTC buses.",
+    "source": "Official BMSIT website",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "facility_clubs_placements",
+    "category": "FACILITIES",
+    "question_variations": [
+      "Does BMSIT have student clubs and placement support?",
+      "Tell me about placements and clubs at BMSIT"
+    ],
+    "keywords": ["clubs", "utsaha", "fest", "placement support", "career development", "training cell"],
+    "answer": "BMSIT&M hosts active technical, cultural, and literary student clubs alongside its annual techno-cultural fest Utsaha, and operates a Career Development Centre providing pre-placement training and campus recruitment.",
+    "source": "Official BMSIT Student Life & Placements pages",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "student_timetables",
+    "category": "STUDENT INFORMATION",
+    "question_variations": [
+      "How do students access timetables?",
+      "Where are BMSIT class timetables published?"
+    ],
+    "keywords": ["timetable", "schedule", "class timetable"],
+    "answer": "Official BMSIT&M class timetables and academic schedules are published through respective department notices and the institutional student portal.",
+    "source": "Official BMSIT website",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "verified",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "student_attendance_requirement",
+    "category": "STUDENT INFORMATION",
+    "question_variations": [
+      "What is the attendance requirement?",
+      "What is the minimum attendance percentage?"
+    ],
+    "keywords": ["attendance requirement", "minimum attendance", "attendance percentage"],
+    "answer": "Exact attendance percentage requirements are governed by official autonomous academic regulations and must be verified from uploaded regulation documents.",
+    "source": "Official BMSIT Academic Regulations",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "unavailable",
+    "last_verified": "2026-12-04"
+  },
+  {
+    "id": "student_exam_regulations",
+    "category": "STUDENT INFORMATION",
+    "question_variations": [
+      "What are the exact examination regulations?",
+      "What is the exam eligibility rule?"
+    ],
+    "keywords": ["examination regulations", "exam rules", "exam eligibility"],
+    "answer": "Specific examination eligibility rules and regulations must be verified from the official BMSIT&M examination circulars and autonomous regulation documents.",
+    "source": "Official BMSIT Examination Section",
+    "source_url": "https://bmsit.ac.in/",
+    "verification_status": "unavailable",
+    "last_verified": "2026-12-04"
+  }
+]

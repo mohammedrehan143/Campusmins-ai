@@ -103,7 +103,7 @@ def send_chat_message(
                     admin_notified=True,
                 ))
             db.commit()
-        if "forwarded this information gap" not in final_answer.lower():
+        if "forwarded to the college administrator" not in final_answer.lower() and "forwarded this information gap" not in final_answer.lower():
             final_answer = f"{final_answer}\n\nI've forwarded this information gap to the administrator for review."
 
     # 4. Record Assistant Message

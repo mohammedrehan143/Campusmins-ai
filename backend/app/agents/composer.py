@@ -32,7 +32,7 @@ class ResponseComposerAgent:
             ):
                 answer = "I couldn't find the exact examination attendance requirement in the available college documents. Please check the latest academic regulations or contact the examination section."
             elif not raw_abstention or raw_abstention.startswith("I couldn't find sufficient information"):
-                answer = "I couldn't find the exact rule in the available college documents. Please check with your department or examination section."
+                answer = "Student information is currently not available in our knowledge base. Your question has been forwarded to the college administrator for verification."
             else:
                 answer = raw_abstention
             if citations:

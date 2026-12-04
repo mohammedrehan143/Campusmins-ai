@@ -10,6 +10,7 @@ from app.agents.reasoning import ReasoningAgent
 from app.agents.policy_checker import PolicyComparisonAgent
 from app.agents.verification import VerificationAgent
 from app.agents.composer import ResponseComposerAgent
+from app.services.knowledge_lookup import BmsitKnowledgeLookup
 
 class CampusMindAgentWorkflow:
     """LangGraph-orchestrated multi-agent intelligence graph."""
@@ -51,7 +52,29 @@ class CampusMindAgentWorkflow:
     def _route_after_understanding(state: AgentState) -> str:
         if state.get("intent") == "conversational":
             return "conversational"
+        if BmsitKnowledgeLookup.lookup(state.get("query", "")):
+            return "preloaded"
         return "rag"
+
+    @classmethod
+    def _respond_preloaded(cls, state: AgentState) -> Dict[str, Any]:
+        entry = BmsitKnowledgeLookup.lookup(state.get("query", ""))
+        if not entry:
+            return {}
+        answer = f"{entry['answer']}\n\nSource: {entry['source']}."
+        step = f"Answered from verified preloaded BMSIT&M knowledge base (id={entry['id']})"
+        return {
+            "evidences": [],
+            "context_evidences": [],
+            "citations": [],
+            "policy_conflicts": [],
+            "unsupported_claims": [],
+            "verified_claim_count": 1,
+            "verification_passed": True,
+            "answer_status": "grounded",
+            "final_answer": answer,
+            "reasoning_steps": state.get("reasoning_steps", []) + [step],
+        }
 
     @classmethod
     def _respond_conversational(cls, state: AgentState) -> Dict[str, Any]:
@@ -86,6 +109,7 @@ class CampusMindAgentWorkflow:
         # Register nodes
         graph.add_node("understand", QueryUnderstandingAgent.execute)
         graph.add_node("respond_conversational", self._respond_conversational)
+        graph.add_node("respond_preloaded", self._respond_preloaded)
         graph.add_node("plan", QueryPlanningAgent.execute)
         graph.add_node("retrieve", retrieval_worker.execute)
         graph.add_node("select_evidence", EvidenceSelectionAgent.execute)
@@ -94,17 +118,19 @@ class CampusMindAgentWorkflow:
         graph.add_node("verify", VerificationAgent.execute)
         graph.add_node("compose", ResponseComposerAgent.execute)
 
-        # Conditional routing after understanding so casual/greeting queries bypass RAG
+        # Conditional routing: conversational -> Priority 1 preloaded KB -> Priority 2 RAG
         graph.add_edge(START, "understand")
         graph.add_conditional_edges(
             "understand",
             self._route_after_understanding,
             {
                 "conversational": "respond_conversational",
+                "preloaded": "respond_preloaded",
                 "rag": "plan",
             },
         )
         graph.add_edge("respond_conversational", END)
+        graph.add_edge("respond_preloaded", END)
         graph.add_edge("plan", "retrieve")
         graph.add_edge("retrieve", "select_evidence")
         graph.add_edge("select_evidence", "reason")

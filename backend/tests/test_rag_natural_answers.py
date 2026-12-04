@@ -180,7 +180,7 @@ def test_knowledge_gap_created_for_missing_info_but_not_greeting_or_error(client
     assert res_missing.status_code == 200
     data = res_missing.json()
     assert data["answer_status"] == "unsupported"
-    assert "forwarded this information gap to the administrator" in data["answer"].lower()
+    assert "forwarded" in data["answer"].lower() and "administrator" in data["answer"].lower()
 
     gaps = db_session.query(KnowledgeGap).all()
     assert len(gaps) == 1
