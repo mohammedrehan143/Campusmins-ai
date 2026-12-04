@@ -168,16 +168,26 @@ class RetrievalWorkerAgent:
                 title_tokens = set(re.findall(r"[\w]+", title_text))
                 matched = query_tokens.intersection(title_tokens)
                 if len(matched) >= 1:
+                    non_title_tokens = query_tokens - title_tokens
                     doc_chunks = (
                         self.db.query(DocumentChunk)
                         .filter(DocumentChunk.document_id == doc_obj.id)
                         .order_by(DocumentChunk.chunk_index.asc())
-                        .limit(4)
                         .all()
                     )
-                    for idx_c, c in enumerate(doc_chunks):
+                    scored_doc_chunks = []
+                    for c in doc_chunks:
+                        c_tokens = set(re.findall(r"[\w]+", (c.content or "").casefold()))
+                        content_hits = len(query_tokens.intersection(c_tokens))
+                        specific_hits = len(non_title_tokens.intersection(c_tokens)) if non_title_tokens else content_hits
+                        scored_doc_chunks.append((specific_hits, content_hits, -c.chunk_index, c))
+                    scored_doc_chunks.sort(key=lambda item: (item[0], item[1], item[2]), reverse=True)
+                    for idx_c, (specific_hits, content_hits, _, c) in enumerate(scored_doc_chunks[:4]):
+                        if non_title_tokens and specific_hits == 0 and idx_c >= 2:
+                            continue
                         cid = str(c.id)
-                        boost = 0.45 * len(matched) - (idx_c * 0.01)
+                        content_bonus = (0.30 * specific_hits) + (0.10 * content_hits)
+                        boost = (0.30 * len(matched)) + content_bonus - (idx_c * 0.01)
                         if cid not in all_evidences:
                             all_evidences[cid] = {
                                 "chunk_id": cid,
@@ -192,8 +202,8 @@ class RetrievalWorkerAgent:
                                 "academic_year": doc_obj.academic_year,
                                 "document_status": doc_obj.status,
                                 "source_url": c.metadata_json.get("source_url") if isinstance(c.metadata_json, dict) else None,
-                                "score": 0.75 + boost,
-                                "query_hits": 2,
+                                "score": 0.55 + boost,
+                                "query_hits": 1 + (1 if specific_hits > 0 else 0),
                                 "vector_rank": 1,
                                 "vector_score": 0.85,
                                 "keyword_rank": 1,
@@ -202,7 +212,8 @@ class RetrievalWorkerAgent:
                             }
                         else:
                             all_evidences[cid]["score"] = float(all_evidences[cid].get("score") or 0.0) + boost
-                            all_evidences[cid]["query_hits"] = int(all_evidences[cid].get("query_hits") or 1) + 1
+                            if specific_hits > 0:
+                                all_evidences[cid]["query_hits"] = int(all_evidences[cid].get("query_hits") or 1) + 1
 
         relevant_evidence = [
             evidence for evidence in all_evidences.values()

@@ -102,6 +102,13 @@ class KeywordSearchEngine:
         scored_results = []
 
         exact_phrase = query.lower().strip()
+        is_question_query = bool(
+            exact_phrase.endswith("?")
+            or re.match(
+                r"^(?:what|when|where|who|whom|whose|which|why|how|is|are|was|were|do|does|did|can|could|should|would|will)\b",
+                exact_phrase,
+            )
+        )
 
         for chunk, doc in rows:
             text_lower = chunk.content.lower()
@@ -111,8 +118,8 @@ class KeywordSearchEngine:
 
             score = 0.0
 
-            # Exact phrase bonus
-            if exact_phrase and exact_phrase in text_lower:
+            # Exact phrase bonus (skip when matching a repeated question prompt in Q&A sections)
+            if exact_phrase and exact_phrase in text_lower and not is_question_query:
                 score += 5.0
 
             # Match individual keywords & distinct keyword coverage

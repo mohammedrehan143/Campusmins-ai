@@ -63,15 +63,18 @@ class VerificationAgent:
 
     @classmethod
     def _claim_support(cls, claim: str, evidence: Dict[str, Any], query: str) -> bool:
-        claim_without_refs = re.sub(r"\[E\d+\]", "", claim, flags=re.IGNORECASE)
+        claim_without_refs = re.sub(r"\[E\d+\]", "", claim, flags=re.IGNORECASE).strip()
+        if not claim_without_refs:
+            return False
+        if claim_without_refs.endswith("?") or re.match(r"^Q\d+[.:]\s", claim_without_refs, re.IGNORECASE):
+            # A repeated question or Q&A prompt is not a verified answer claim.
+            return False
         claim_tokens = cls._tokens(claim_without_refs)
+        if re.match(r"^(?:bms institute of technology|department of |demo college )", claim_without_refs, re.IGNORECASE) and len(claim_tokens) <= 10 and not any(ch.isdigit() for ch in claim_without_refs):
+            return False
         source = cls._source_text(evidence)
         source_tokens = cls._tokens(source)
         overlap = claim_tokens.intersection(source_tokens)
-        query_tokens = cls._tokens(query)
-        if query_tokens and not (query_tokens.intersection(claim_tokens) or query_tokens.intersection(source_tokens)):
-            # A true statement from an unrelated retrieved document does not answer this query.
-            return False
         query_tokens = cls._tokens(query)
         if query_tokens and not (query_tokens.intersection(claim_tokens) or query_tokens.intersection(source_tokens)):
             # A true statement from an unrelated retrieved document does not answer this query.
@@ -90,6 +93,41 @@ class VerificationAgent:
         minimum_overlap = 1 if len(claim_tokens) <= 3 else 2
         overlap_ratio = len(overlap) / max(len(claim_tokens), 1)
         return len(overlap) >= minimum_overlap and overlap_ratio >= 0.3
+
+    @classmethod
+    def _answers_user_question(cls, query: str, answer: str) -> bool:
+        clean_answer = re.sub(r"\s*\[E\d+\]", "", answer or "", flags=re.IGNORECASE).strip()
+        if not clean_answer:
+            return False
+        q_norm = re.sub(r"[^\w\s]", "", (query or "").casefold()).strip()
+        a_norm = re.sub(r"[^\w\s]", "", clean_answer.casefold()).strip()
+        if not a_norm or q_norm == a_norm:
+            return False
+        if clean_answer.endswith("?"):
+            return False
+
+        a_lower = clean_answer.casefold()
+        if any(phrase in a_lower for phrase in cls.ABSENCE_PHRASES):
+            return True
+
+        q_lower = (query or "").casefold().strip()
+        if re.match(r"^(?:when\b|what\s+(?:time|are\s+the\s+.*hours))", q_lower) or "lunch break" in q_lower:
+            has_time_or_schedule = bool(re.search(
+                r"\b(?:\d{1,2}[:.]\d{2}\s*(?:am|pm|a\.m\.|p\.m\.)?|\d{1,2}\s*(?:am|pm)|monday|tuesday|wednesday|thursday|friday|saturday|sunday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{1,2}[/-]\d{1,2}|closed|holiday|semester|week|day|hour|minute|break)\b",
+                a_lower,
+            ))
+            if not has_time_or_schedule:
+                return False
+
+        if re.match(r"^(?:how\s+many|what\s+is\s+the\s+(?:fine|fee|minimum\s+attendance|percentage))", q_lower):
+            has_quantity = bool(re.search(
+                r"(?:\d|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|none|no\s+)\b)",
+                a_lower,
+            ))
+            if not has_quantity:
+                return False
+
+        return True
 
     @classmethod
     def _claim_segments(cls, answer: str) -> List[Tuple[str, bool]]:
@@ -464,6 +502,18 @@ class VerificationAgent:
                 "unsupported_claims": [],
                 "verified_claim_count": 0,
                 "reasoning_steps": state.get("reasoning_steps", []) + ["[VERIFICATION] No supported claim could be mapped to a source citation."],
+            }
+
+        if not cls._answers_user_question(query, verified_answer):
+            logger.info("[VERIFICATION] result=abstain reason=answer_does_not_address_question_type")
+            return {
+                "verification_passed": False,
+                "answer_status": "unsupported",
+                "final_answer": cls.ABSTENTION_MESSAGE,
+                "citations": [],
+                "unsupported_claims": [],
+                "verified_claim_count": 0,
+                "reasoning_steps": state.get("reasoning_steps", []) + ["[VERIFICATION] Verified text did not actually answer the user's question."],
             }
 
         step = f"[VERIFICATION] Verified {len(verified_lines)} claim(s) and mapped them to {len(citations)} cited source page(s)."

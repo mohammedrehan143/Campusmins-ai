@@ -42,16 +42,24 @@ class CrossEncoderReranker:
 
         query_lower = query.lower()
         preferred_set = {c.lower() for c in (preferred_categories or []) if c}
+        def _norm_tokens(text: str) -> set:
+            out = set()
+            for tok in re.findall(r"[\w]+(?:[.%/-][\w]+)*", text):
+                if tok.endswith("s") and not tok.endswith("ss") and len(tok) > 3:
+                    tok = tok[:-1]
+                out.add(tok)
+            return out
+
         query_words = {
-            token for token in re.findall(r"[\w]+(?:[.%/-][\w]+)*", query_lower)
+            token for token in _norm_tokens(query_lower)
             if token not in self.STOPWORDS and len(token) > 1
         }
         
         for cand in candidates:
             content_lower = cand.content.lower()
             title_section_lower = f"{cand.document_title or ''} {cand.section_title or ''}".lower()
-            content_words = set(re.findall(r"[\w]+(?:[.%/-][\w]+)*", content_lower))
-            section_words = set(re.findall(r"[\w]+(?:[.%/-][\w]+)*", title_section_lower))
+            content_words = _norm_tokens(content_lower)
+            section_words = _norm_tokens(title_section_lower)
             
             # Intersection ratio
             intersection = query_words.intersection(content_words)
@@ -61,8 +69,33 @@ class CrossEncoderReranker:
             section_coverage = len(section_intersection) / max(len(query_words), 1)
             
             score = (cand.rrf_score * 20.0) + (query_coverage * 0.65) + (section_coverage * 0.25)
-            if query.strip().casefold() in cand.content.casefold():
+            is_question_query = bool(
+                query_lower.strip().endswith("?")
+                or re.match(
+                    r"^(?:what|when|where|who|whom|whose|which|why|how|is|are|was|were|do|does|did|can|could|should|would|will)\b",
+                    query_lower.strip(),
+                )
+            )
+            if query.strip().casefold() in cand.content.casefold() and not is_question_query:
                 score += 0.25
+
+            # Penalize Q&A / cross-verification question list chunks so primary policy chunks rank higher
+            qa_markers = len(re.findall(r"(?:\bq\d+[.:]|\bexpected answer\s*:)", content_lower))
+            if qa_markers >= 2:
+                score -= 0.45
+
+            # Penalize raw timetable grids unless the user is asking about a timetable/schedule
+            if (
+                not any(t in query_lower for t in ("timetable", "schedule", "semester", "lab", "class"))
+                and all(day in content_lower for day in ("monday", "tuesday", "wednesday"))
+            ):
+                score -= 0.25
+
+            # Penalize weak single-token matches with low semantic similarity
+            if len(query_words) >= 2 and len(intersection) == 0 and cand.vector_score < 0.50:
+                score -= 0.35
+            elif len(query_words) >= 2 and len(intersection) == 1 and cand.vector_score < 0.55:
+                score -= 0.20
 
             # Category authority alignment
             if preferred_set and (cand.document_category or "").lower() in preferred_set:
@@ -75,7 +108,10 @@ class CrossEncoderReranker:
                 else:
                     score -= 0.20
             elif expected_answer_type == "date":
-                if re.search(r"\b(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|deadline|due\s+date)\b", content_lower):
+                if re.search(
+                    r"\b(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}[:.]\d{2}\s*(?:am|pm|a\.m\.|p\.m\.)?|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|monday|tuesday|wednesday|thursday|friday|saturday|sunday|deadline|due\s+date)\b",
+                    content_lower,
+                ):
                     score += 0.25
             elif expected_answer_type == "number":
                 if re.search(r"\b\d+(?:\.\d+)?\b", content_lower):

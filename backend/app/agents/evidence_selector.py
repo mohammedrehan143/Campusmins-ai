@@ -102,14 +102,17 @@ class EvidenceSelectionAgent:
                 rejected_reasons.append(f"{ev.get('chunk_id')}:unrelated_circular")
                 continue
 
-            # 2b. For specific multi-term queries (>= 4 non-stopword query tokens), require at least
-            #     2 matching query tokens in the chunk+title so a single incidental keyword
-            #     (e.g. 'tuition' in 'cryptocurrency wallet for tuition') doesn't cause false positives.
+            # 2b. Require meaningful topic overlap so incidental single-keyword matches don't pollute context
             base_query = query.split("(context:")[0].strip()
             q_tokens = cls._token_set(base_query)
+            ev_tokens = cls._token_set(f"{title_section} {content_lower}")
+            overlap_count = len(q_tokens.intersection(ev_tokens))
             if len(q_tokens) >= 4 and intent != "policy_comparison":
-                ev_tokens = cls._token_set(f"{title_section} {content_lower}")
-                if len(q_tokens.intersection(ev_tokens)) < 2:
+                if overlap_count < 2:
+                    rejected_reasons.append(f"{ev.get('chunk_id')}:insufficient_topic_overlap")
+                    continue
+            elif len(q_tokens) >= 2 and intent != "policy_comparison" and not is_multi_hop:
+                if overlap_count == 0 and float(ev.get("vector_score") or 0.0) < 0.55:
                     rejected_reasons.append(f"{ev.get('chunk_id')}:insufficient_topic_overlap")
                     continue
 
@@ -138,39 +141,69 @@ class EvidenceSelectionAgent:
 
         # 6. Remove duplicate / near-duplicate passages while preserving rank order
         deduped: List[RetrievedEvidence] = []
-        seen_token_sets: List[Set[str]] = []
+        seen_entries: List[tuple] = []
         for ev in filtered:
             tokens = cls._token_set(ev.get("content", ""))
-            if any(cls._is_near_duplicate(tokens, prev, dup_threshold) for prev in seen_token_sets):
+            ev_year = ev.get("academic_year") or ""
+            if any(
+                prev_year == ev_year and cls._is_near_duplicate(tokens, prev_tokens, dup_threshold)
+                for prev_tokens, prev_year in seen_entries
+            ):
                 rejected_reasons.append(f"{ev.get('chunk_id')}:near_duplicate")
                 continue
-            seen_token_sets.append(tokens)
+            seen_entries.append((tokens, ev_year))
             deduped.append(ev)
 
-        # 7. Cap to genuinely needed supporting chunks (1 per distinct doc first)
+        # 6b. If a document has primary policy chunks, deprioritize Q&A/evaluation appendix chunks from the same doc
+        def _is_qa_appendix(ev: RetrievedEvidence) -> bool:
+            text_l = (ev.get("content") or "").casefold()
+            return len(re.findall(r"(?:\bq\d+[.:]|\bexpected answer\s*:)", text_l)) >= 2
+
+        docs_with_primary = {
+            ev.get("document_id") for ev in deduped if not _is_qa_appendix(ev)
+        }
+        deduped.sort(
+            key=lambda ev: (
+                1 if (_is_qa_appendix(ev) and ev.get("document_id") in docs_with_primary) else 0,
+                -float(ev.get("score") or 0.0),
+            )
+        )
+
+        # 7. Cap to genuinely needed supporting chunks
         is_simple_single = (
             not is_multi_hop
             and intent != "policy_comparison"
             and len(query_lower.split()) <= 12
         )
-        max_keep = 2 if is_simple_single else int(settings.RAG_MAX_SELECTED_EVIDENCE)
-        if query_subject == "exam_attendance_eligibility" and len(deduped) >= 2:
-            # Allow up to 3 if multiple distinct academic years exist for conflict checking
-            years = {ev.get("academic_year") for ev in deduped if ev.get("academic_year")}
-            if len(years) > 1:
-                max_keep = max(max_keep, 3)
+        max_keep = 3 if is_simple_single else int(settings.RAG_MAX_SELECTED_EVIDENCE)
+        has_multi_year_attendance = (
+            query_subject == "exam_attendance_eligibility"
+            and len({ev.get("academic_year") for ev in deduped if ev.get("academic_year")}) > 1
+        )
+        if has_multi_year_attendance:
+            max_keep = max(max_keep, 3)
 
-        selected: List[RetrievedEvidence] = []
-        seen_docs = set()
-        remainder: List[RetrievedEvidence] = []
-        for ev in deduped:
-            did = ev.get("document_id")
-            if did not in seen_docs:
-                seen_docs.add(did)
-                selected.append(ev)
-            else:
-                remainder.append(ev)
-        selected = (selected + remainder)[:max_keep]
+        if is_multi_hop or intent == "policy_comparison" or has_multi_year_attendance:
+            # Multi-document / comparison queries benefit from 1 chunk per distinct doc first
+            selected: List[RetrievedEvidence] = []
+            seen_docs = set()
+            remainder: List[RetrievedEvidence] = []
+            for ev in deduped:
+                did = ev.get("document_id")
+                if did not in seen_docs:
+                    seen_docs.add(did)
+                    selected.append(ev)
+                else:
+                    remainder.append(ev)
+            selected = (selected + remainder)[:max_keep]
+        else:
+            # Single-topic queries: keep highest-scoring relevant chunks without letting weak unrelated docs dominate
+            top_score = float(deduped[0].get("score") or 0.0) if deduped else 0.0
+            score_floor = max(min_score, top_score * 0.60)
+            selected = [
+                ev for idx, ev in enumerate(deduped)
+                if idx == 0 or float(ev.get("score") or 0.0) >= score_floor
+            ][:max_keep]
 
         logger.info(
             "[EVIDENCE_SELECTION] raw=%s selected=%s rejected=%s",
