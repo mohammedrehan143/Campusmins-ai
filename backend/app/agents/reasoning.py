@@ -354,7 +354,15 @@ For multi-part questions, use short bullet points only when necessary.
                 bullets.append(bullet)
         if is_simple and simple_candidates:
             simple_candidates.sort(key=lambda item: (item[0], item[1]))
-            return simple_candidates[0][2]
+            best_answer = simple_candidates[0][2]
+            q_lower = (query or "").casefold().strip()
+            if re.match(r"^(?:must|is|are|does|do|can|will)\b", q_lower) and not re.match(r"^(?:yes|no)\b", best_answer, re.IGNORECASE):
+                ans_lower = best_answer.casefold()
+                if re.search(r"\b(?:closed|not|no|prohibited|cannot|does not)\b", ans_lower):
+                    best_answer = f"No. {best_answer}"
+                elif re.search(r"\b(?:must|required|accepted|valid)\b", ans_lower):
+                    best_answer = f"Yes. {best_answer}"
+            return best_answer
         return "\n".join(bullets) if bullets else "INSUFFICIENT_EVIDENCE"
 
     @classmethod
