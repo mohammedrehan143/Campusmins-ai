@@ -72,6 +72,16 @@ def init_db():
         # Schema migrations must be applied by the table owner; never run DDL/ALTER TABLE with the app role.
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
+        try:
+            existing_tables = set(inspect(engine).get_table_names(schema="campusmind"))
+            missing = [t for t in ("documents", "document_chunks", "knowledge_gaps") if t not in existing_tables]
+            if missing:
+                logger.error(
+                    "Missing required table(s) in schema 'campusmind': %s. Apply pending migrations in supabase/migrations/.",
+                    ", ".join(missing),
+                )
+        except Exception as e:
+            logger.warning(f"PostgreSQL schema verification skipped: {e}")
 
 def get_db():
     db: Session = SessionLocal()
